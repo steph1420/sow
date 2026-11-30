@@ -1,4 +1,5 @@
 import { getDb } from './db'
+import { noteHadData } from './hadData'
 import type { ClassKey, Mark, RosterMeta, Session, Settings, Student } from './types'
 import { markId as makeMarkId, studentId } from './types'
 import { effectiveSyncUrl } from '../sync/defaultBridge'
@@ -41,6 +42,7 @@ export function updateSettings(fn: (cur: Settings) => Partial<Omit<Settings, 'id
     const cur = await getSettings()
     const next: Settings = { ...cur, ...fn(cur), id: 'app' }
     await db.put('settings', next)
+    noteHadData(next) // v0.47.2: paired or synced → remember this device held real data
     return next
   })
   settingsChain = run.catch(() => {})

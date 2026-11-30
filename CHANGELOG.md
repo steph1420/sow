@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.47.2 — 2026-11-30 (Asia/Calcutta) · Stable (/sow/)
+
+Steve t185u/t190u ("Let's fix it!"): the phone's browser cleared the app's on-device database (marks, pairing token, snapshots) while localStorage survived; the app then showed demo data (Wed 28 · Mon 2) without saying so, and Sync now stayed greyed after pasting the token. Rollback: re-deploy tag `v0.47.1` (commit `0101a8d`, bundle `index-CvBaWCJK.js`); branch `backup/pre-v0.47.2`. **Code.js change: NO.** No sync or contract changes.
+- **Ask the browser to keep the data:** `navigator.storage.persist()` at startup (`src/data/hadData.ts`).
+- **Data-loss warning:** a per-data-source marker in localStorage (`sow.hadData.<db>`) is set once the device is paired or has synced, and on the first run of this build for a phone that already is. Empty database + marker → an amber banner ("This browser lost the marks… demo data… paste the Bridge token, then Sync now") instead of silent demo; it hides once sheet data is back.
+- **Bridge token field:** saved when you leave the field, and a typed token + bridge URL enable Sync now (it saves them first).
+- Tests: `src/data/hadData.test.ts` (7), incl. "after a wipe the demo seed queues nothing to push".
+
 ## 0.47.1 — 2026-11-03 (Asia/Calcutta) · Stable (/sow/) + Beta
 
 Steve t127u ("safe bet would be to have a collapse button instead of auto-hide show... push to stable"). Rollback: re-deploy tag `v0.47.0` (bundle `index-CMvs503c.js`); branch `backup/pre-v0.47.1`, `/workspace/backup-sow-pre-v0.47.1.tgz`. **Code.js change: NO.** No data, sync or contract changes.

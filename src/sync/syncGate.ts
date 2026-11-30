@@ -9,3 +9,7 @@ export function shouldSkipAutoSync(o: { changes: number; syncDirty?: boolean; qu
   const age = (o.now ?? Date.now()) - Date.parse(o.lastSyncAt)
   return age >= 0 && age < (o.windowMs ?? 60000)
 }
+/** v0.47.2 (t189u): a bridge URL + token typed on the Sync page count as a push connection (Sync now saves them first). */
+export function typedPush(syncUrl: string, token: string): boolean {
+  return /script\.google\.com/i.test(syncUrl.trim()) && !!token.trim()
+}

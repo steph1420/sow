@@ -4,6 +4,19 @@ import { WorkspaceProvider, useWorkspace } from './demo/WorkspaceContext'
 import { PrefsProvider } from './prefs/PrefsContext'
 import { AppShell } from './shell/AppShell'
 
+/** v0.47.2: shown when this browser lost the on-device data (marker kept, database empty). Gone once sheet data is back. */
+function LostDataBanner() {
+  const { fromSheet } = useWorkspace()
+  const [hidden, setHidden] = useState(false)
+  if (fromSheet || hidden) return null
+  return (
+    <div role="alert" data-testid="data-lost" onClick={() => setHidden(true)}
+      style={{ position: 'fixed', top: 0, left: 0, right: 0, zIndex: 1000, padding: '10px 12px', paddingTop: 'max(10px, env(safe-area-inset-top))', background: 'var(--warn)', color: 'var(--text)', fontSize: 13 }}>
+      This browser lost the marks saved on this phone · you are seeing demo data. Don’t tick anything. Settings › Sync: paste the Bridge token (sheet menu SoW › Show app token), then tap Sync now. (Tap to hide.)
+    </div>
+  )
+}
+
 function BootGate({ children }: { children: ReactNode }) {
   const { ready } = useWorkspace()
   if (!ready) {
@@ -63,11 +76,7 @@ export default function App() {
     <PrefsProvider>
       <WorkspaceProvider>
         <BootGate>
-          {lost ? (
-            <div role="alert" data-testid="data-lost" style={{ padding: '8px 12px', background: 'var(--warn)', color: 'var(--text)', fontSize: 13 }}>
-              This browser lost the marks saved on this phone. You are seeing demo data. Don't tick anything; pair again in Settings › Sync to reload your marks from the sheet.
-            </div>
-          ) : null}
+          {lost ? <LostDataBanner /> : null}
           <AppShell />
         </BootGate>
       </WorkspaceProvider>

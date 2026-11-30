@@ -1,4 +1,4 @@
-import { canSyncNow } from '../sync/syncGate'
+import { canSyncNow, typedPush } from '../sync/syncGate'
 import { useCallback, useEffect, useState } from 'react'
 import type { DiscoveredTab, SubjectId } from '../data/types'
 import { getSettings, putSettings } from '../data'
@@ -262,6 +262,7 @@ export function SyncPage({ onBack, onOpenSubjects }: Props) {
             className="sync-input"
             value={token}
             onChange={(e) => setToken(e.target.value)}
+            onBlur={() => { if (token.trim()) void saveUrls() }} // v0.47.2: a pasted token is saved (Sync now no longer stays greyed)
             placeholder="From the sheet: SoW › Show app token"
             autoComplete="off"
             name="sow-bridge-token"
@@ -338,7 +339,7 @@ export function SyncPage({ onBack, onOpenSubjects }: Props) {
         type="button"
         className="sync-cta"
         data-sync-now
-        disabled={!canSyncNow({ busy, online, selected: selected.length, connectedPush: !!status?.connectedPush })}
+        disabled={!canSyncNow({ busy, online, selected: selected.length, connectedPush: !!status?.connectedPush || typedPush(syncUrl, token) })}
         onClick={() => void run(async () => { const r = await syncNow(selected); void runPrefsSync('auto'); return r })}
       >
         <span className="spin" aria-hidden>
