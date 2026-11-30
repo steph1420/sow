@@ -26,12 +26,14 @@ function BootGate({ children }: { children: ReactNode }) {
 
 export default function App() {
   const [seeded, setSeeded] = useState(false)
+  const [lost, setLost] = useState(false)
 
   useEffect(() => {
     let cancelled = false
     ;(async () => {
       try {
-        await seedIfEmpty()
+        const r = await seedIfEmpty()
+        if (!cancelled) setLost(r.lost)
       } finally {
         if (!cancelled) setSeeded(true)
       }
@@ -61,6 +63,11 @@ export default function App() {
     <PrefsProvider>
       <WorkspaceProvider>
         <BootGate>
+          {lost ? (
+            <div role="alert" data-testid="data-lost" style={{ padding: '8px 12px', background: 'var(--warn)', color: 'var(--text)', fontSize: 13 }}>
+              This browser lost the marks saved on this phone. You are seeing demo data. Don't tick anything; pair again in Settings › Sync to reload your marks from the sheet.
+            </div>
+          ) : null}
           <AppShell />
         </BootGate>
       </WorkspaceProvider>
