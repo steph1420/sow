@@ -1,3 +1,5 @@
+import type { TickMeta } from '../data/tickMeta'
+
 export type MarkMode = 'set' | 'submitted'
 
 export type DateSlot = {
@@ -20,7 +22,7 @@ export type MarkState = {
   submitted: boolean
   /** v0.46.0-beta.3 (t16u): manual 'off' override for a derived Submitted while Set stays on */
   subOff?: boolean
-}
+} & TickMeta
 
 export type MarksMap = Record<string, MarkState> // key = `${roll}|${date}`
 

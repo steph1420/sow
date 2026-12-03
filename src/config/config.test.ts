@@ -21,3 +21,20 @@ describe('config (v0.47.0)', () => {
     expect(THRESHOLD_OPTIONS.map((o) => o.value)).toContain(24)
   })
 })
+
+// v0.48.0-beta.1 (t213u) F-LT-02: hold to mark on time — Short 160 / Medium 300 (default) / Long 480 ms
+import { BACKDATE_HOLD_OPTIONS, clampBackDateHoldMs, GESTURES, LATE } from './index'
+describe('config (v0.48.0)', () => {
+  it('hold options and default', () => {
+    expect(BACKDATE_HOLD_OPTIONS.map((o) => o.value)).toEqual([160, 300, 480])
+    expect(BACKDATE_HOLD_OPTIONS.map((o) => o.label)).toEqual(['Short', 'Medium', 'Long'])
+    expect(TIMINGS.backDateHoldMs).toBe(300)
+    expect(clampBackDateHoldMs(undefined)).toBe(300)
+    expect(clampBackDateHoldMs(480)).toBe(480)
+    expect(clampBackDateHoldMs(999)).toBe(300)
+  })
+  it('hold cancels after ~10 px; IST offset', () => {
+    expect(GESTURES.holdCancelPx).toBe(10)
+    expect(LATE.istOffsetMs).toBe(330 * 60 * 1000)
+  })
+})

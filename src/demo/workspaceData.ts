@@ -1,3 +1,4 @@
+import { isSkipped } from '../data/tickMeta'
 import { isSubmitted } from '../data/submitted'
 import type { ClassKey, Session, SubjectId } from '../data/types'
 import { CLASS_KEYS, prettyClassLabel, subjectOf } from '../data/types'
@@ -204,7 +205,8 @@ export function progressForSession(
   roster: StudentRow[],
   date: string,
 ): SessionProgress {
-  const active = roster.filter((r) => !r.left)
+  // v0.48.0-beta.1 F-SK-01: a skipped child is out of that date's count
+  const active = roster.filter((r) => !r.left && !isSkipped(marks[markKey(r.roll, date)]))
   let set = 0
   let submitted = 0
   for (const r of active) {

@@ -100,6 +100,14 @@ export interface Mark {
   sheetSet?: boolean
   /** v0.46.0: manual-Submitted value the sheet (bridge ≥ 0.46) had at the last pull. Undefined = sheet never confirmed it (migrate pending). */
   sheetSub?: boolean
+  /** v0.48.0-beta.1 F-LT-01: when the Set tick was turned on (ISO). Absent = unknown (never guessed late). */
+  markedAt?: string
+  /** F-LT-02: counts on time whenever it was marked (back-date). */
+  backDated?: boolean
+  /** F-SK-01: this child is skipped for this date (only while unticked). */
+  skipped?: boolean
+  /** Stamp of the last change to markedAt/backDated/skipped. Synced only by bridge ≥ 0.48 (Ticks K–N). */
+  extraAt?: string
 }
 
 /** Per-class Eng sync snapshot (Sync A). */

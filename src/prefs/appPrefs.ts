@@ -8,7 +8,7 @@ import { flavorKey } from '../sync/channel'
 import { SWIPE_MIGRATION_KEY } from './swipeMigration'
 import { normalizeNameSwipe } from '../checklist/gestures/nameSwipe'
 import { normalizeSwipeStyle, type SwipeConfirmStyle } from '../checklist/gestures/swipeConfirm'
-import { clampGraceMs, clampSettleMs, clampThresholdPx, TIMINGS } from '../config'
+import { clampBackDateHoldMs, clampGraceMs, clampSettleMs, clampThresholdPx, TIMINGS } from '../config'
 import { migrateLegacyShare, SEED_TEMPLATES, type ShareTemplate } from '../share/shareTemplates'
 
 export type ThemeId = 'night' | 'day'
@@ -55,6 +55,8 @@ export type AppPrefs = {
   'az.pushBelowPanel': boolean
   /** v0.47.0 (t118u): Dev — Pending-only grace before a ticked row leaves (ms, 0 = off). */
   'pending.graceMs': number
+  /** v0.48.0-beta.1 (t213u) F-LT-02: Settings › Hold to mark on time (ms): 160 / 300 (default) / 480. This device only. */
+  'gestures.backDateHoldMs': number
   /** v0.47.0 (t118u): Dev — top panel settle wait (ms) and move threshold (px). */
   'panel.settleMs': number
   'panel.thresholdPx': number
@@ -83,6 +85,7 @@ export const PREFS_DEFAULTS: AppPrefs = {
   'sync.joinUrlOverride': false,
   'az.pushBelowPanel': false,
   'pending.graceMs': TIMINGS.pendingGraceMs,
+  'gestures.backDateHoldMs': TIMINGS.backDateHoldMs,
   'panel.settleMs': TIMINGS.panelSettleMs,
   'panel.thresholdPx': TIMINGS.panelThresholdPx,
 }
@@ -126,6 +129,7 @@ export function loadPrefs(): AppPrefs {
     merged['gestures.nameSwipeFrom'] = normalizeNameSwipe(merged['gestures.nameSwipeFrom'])
     merged['gestures.swipeConfirmStyle'] = normalizeSwipeStyle(merged['gestures.swipeConfirmStyle'])
     merged['pending.graceMs'] = clampGraceMs(merged['pending.graceMs'])
+    merged['gestures.backDateHoldMs'] = clampBackDateHoldMs(merged['gestures.backDateHoldMs'])
     merged['panel.settleMs'] = clampSettleMs(merged['panel.settleMs'])
     merged['panel.thresholdPx'] = clampThresholdPx(merged['panel.thresholdPx'])
     if (parsed['haptics.level'] == null && parsed['haptics.enabled'] === false) merged['haptics.level'] = 'off'

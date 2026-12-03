@@ -23,7 +23,9 @@ import { fetchSheetCsv } from './gviz'
 export type BridgeSubject = { subjectKey: string; classKey: string; subject: string; kind: string; active: boolean; order?: number }
 export type BridgePupil = { classKey: string; roll: number; name: string; status: 'Active' | 'Left'; updatedAt: string }
 export type BridgeSession = { sessionId: string; subjectKey: string; classKey: string; date: string; topic: string; status: string; updatedAt: string }
-export type BridgeTick = { tickId: string; sessionId: string; subjectKey: string; classKey: string; roll: number; set: boolean; updatedAt: string; /** v0.46.0 bridge: manual Submitted */ sub?: boolean; /** beta.3 bridge: manual off */ subOff?: boolean }
+/** v0.48.0 bridge (Ticks K–N): skip / markedAt / back / extraAt — sent only for rows that carry extras. */
+export type TickExtras = { skip?: boolean; markedAt?: string; back?: boolean; extraAt?: string }
+export type BridgeTick = { tickId: string; sessionId: string; subjectKey: string; classKey: string; roll: number; set: boolean; updatedAt: string; /** v0.46.0 bridge: manual Submitted */ sub?: boolean; /** beta.3 bridge: manual off */ subOff?: boolean } & TickExtras
 export type BridgeState = {
   ok: true
   schema: number
@@ -33,7 +35,9 @@ export type BridgeState = {
   ticks: BridgeTick[]
   version?: string
 }
-export type PushTick = { subjectKey: string; date: string; topic: string; roll: number; set: boolean; updatedAt: string; sub?: boolean; subOff?: boolean }
+export type PushTick = { subjectKey: string; date: string; topic: string; roll: number; set: boolean; updatedAt: string; sub?: boolean; subOff?: boolean } & TickExtras
+/** v0.48.0-beta.1: first bridge version that stores the tick extras (F-LT-01, F-LT-02, F-SK-01). */
+export const EXTRAS_BRIDGE_MIN = '0.48'
 export type PushPupil = { classKey: string; roll: number; status: 'Active' | 'Left'; updatedAt: string }
 export type PushPayload = { ticks: PushTick[]; roster: PushPupil[] }
 export type PushResult = { ok: true; version?: string; offsetMs?: number; applied: number; ignored: number; rejected: string[]; state: BridgeState; sessionsApplied?: number; structApplied?: number }
@@ -73,11 +77,18 @@ export async function bridgeCall<T>(url: string, body: Record<string, unknown>):
   return json as T
 }
 
-/** Marks/Left changed on this device since `since`. First bridge sync (no `since`) sends only ticks that differ from their sheet baseline. */
-export function buildPushPayload(marks: Mark[], meta: RosterMeta[], since: string | undefined): PushPayload {
+/** Marks/Left changed on this device since `since`. First bridge sync (no `since`) sends only ticks that differ from their sheet baseline.
+ *  v0.48.0-beta.1: `extras` (bridge ≥ 0.48) also sends ticks whose extras changed, with skip/markedAt/back/extraAt. Without it the
+ *  payload is exactly the 0.46 one, so the live bridge never gets a new field or an extras-only row. */
+export function buildPushPayload(marks: Mark[], meta: RosterMeta[], since: string | undefined, opts: { extras?: boolean } = {}): PushPayload {
+  const coreChanged = (m: Mark) => (since ? m.updatedAt > since : m.sheetSet !== undefined && m.set !== m.sheetSet)
+  const extraChanged = (m: Mark) => !!opts.extras && !!m.extraAt && (!since || m.extraAt > since)
   const ticks: PushTick[] = marks
-    .filter((m) => (since ? m.updatedAt > since : m.sheetSet !== undefined && m.set !== m.sheetSet))
-    .map((m) => ({ subjectKey: m.classKey, date: m.date, topic: m.topic, roll: m.roll, set: m.set, updatedAt: m.updatedAt, sub: !!m.submitted, subOff: !!m.subOff && m.set }))
+    .filter((m) => coreChanged(m) || extraChanged(m))
+    .map((m) => ({
+      subjectKey: m.classKey, date: m.date, topic: m.topic, roll: m.roll, set: m.set, updatedAt: m.updatedAt, sub: !!m.submitted, subOff: !!m.subOff && m.set,
+      ...(opts.extras && m.extraAt ? { skip: !!m.skipped && !m.set, markedAt: m.markedAt ?? '', back: !!m.backDated, extraAt: m.extraAt } : {}),
+    }))
   const bySection = new Map<string, PushPupil>()
   for (const r of meta) {
     if (since ? r.updatedAt <= since : true) continue
@@ -132,6 +143,8 @@ export function stateToApp(s: BridgeState): AppState {
       updatedAt: t.updatedAt,
       sheetSet: t.set,
       ...(typeof t.sub === 'boolean' ? { sheetSub: t.sub } : {}),
+      // v0.48.0-beta.1: bridge ≥ 0.48 sends extras only for rows that have them; otherwise the phone keeps its own
+      ...(t.extraAt ? { extraAt: t.extraAt, skipped: !!t.skip, backDated: !!t.back, ...(t.markedAt ? { markedAt: t.markedAt } : {}) } : {}),
     })
   }
   const sessions: Session[] = []

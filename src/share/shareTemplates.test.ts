@@ -163,3 +163,22 @@ describe('legacy migration (share.template in sow.prefs.v1)', () => {
     expect(migrateLegacyShare(null).includeClassPrefix).toBe(false)
   })
 })
+
+// v0.48.0-beta.1 (t213u) F-SK-01
+import { buildShareLists as bsl } from './shareTemplates'
+import { progressForSession as pfs } from '../demo/workspaceData'
+describe('Skip leaves Share and progress for that date only', () => {
+  const roster = [{ roll: 1, name: 'Demo Asha' }, { roll: 2, name: 'Demo Ben' }, { roll: 3, name: 'Demo Cy', left: true }]
+  const marks = { '1|2026-11-30': { set: false, submitted: false, skipped: true }, '2|2026-11-30': { set: true, submitted: false } }
+  it('skipped child is in no list on that date, back in on another date', () => {
+    const l = bsl(roster, marks, '2026-11-30')
+    expect(l.active).toEqual(['Demo Ben'])
+    expect(l.notSet).toEqual([])
+    expect(l.notSubmitted).toEqual([])
+    expect(l.left).toEqual(['Demo Cy'])
+    expect(bsl(roster, marks, '2026-12-01').notSet).toEqual(['Demo Asha', 'Demo Ben'])
+  })
+  it('session progress total drops the skipped child', () => {
+    expect(pfs(marks as never, roster as never, '2026-11-30')).toMatchObject({ set: 1, total: 1, pct: 100 })
+  })
+})

@@ -2,7 +2,10 @@ import { useBackLayer } from '../nav/backStack'
 import { createScrollTween, type ScrollTween } from './scrollTween'
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { usePrefs } from '../prefs/PrefsContext'
-import { CheckMark } from '../components/CheckMark'
+import { CheckMark, DashMark } from '../components/CheckMark'
+import { ChildHistorySheet } from './chrome/ChildHistorySheet'
+import { childHistoryRows } from './chrome/childHistory'
+import { GESTURES } from '../config'
 import { AzStrip, type AzStripHandle } from './az/AzStrip'
 import { gridMove, isMod, isTypingTarget } from '../lib/keyboard'
 import { SearchBar } from './chrome/SearchBar'
@@ -111,6 +114,20 @@ export function ChecklistPage(_props: Props) {
     startColIdx?: number
     dir?: number
   } | null>(null)
+
+  // v0.48.0-beta.1 (t213u) F-LT-02: press-and-hold on a past date's tick box → marked on time (back-date).
+  const holdRef = useRef<{ timer: number; pointerId: number; fired: boolean } | null>(null)
+  const [holdCell, setHoldCell] = useState<string | null>(null)
+  const holdMs = prefs['gestures.backDateHoldMs']
+  const clearHold = () => {
+    const h = holdRef.current
+    if (h) window.clearTimeout(h.timer)
+    holdRef.current = null
+    setHoldCell(null)
+  }
+  // v0.48.0-beta.1 F-CH-01: a short tap on a name opens that child's history (set on pointerup, opened on click).
+  const nameTapRef = useRef<number | null>(null)
+  const [childRoll, setChildRoll] = useState<number | null>(null)
 
   const nameHoldRef = useRef<{
     roll: number
@@ -243,6 +260,23 @@ export function ChecklistPage(_props: Props) {
       startColIdx: colIndex,
     }
     ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
+    clearHold()
+    // F-LT-02: Set mode, past dates only (ignored on today); lifting early is a normal tap
+    if (m.mode === 'set' && m.pastDue(date)) {
+      const pointerId = e.pointerId
+      const timer = window.setTimeout(() => {
+        const h = holdRef.current
+        if (!h || h.pointerId !== pointerId) return
+        h.fired = true
+        setHoldCell(null)
+        if (m.backDateCell(roll, date)) {
+          haptic('medium')
+          toast('Marked on time', { action: { label: 'Undo', run: () => doUndoRef.current('undo') } })
+        } else haptic('light')
+      }, holdMs)
+      holdRef.current = { timer, pointerId, fired: false }
+      setHoldCell(`${roll}|${date}`)
+    }
   }
 
   const onCheckPointerMove = (e: ReactPointerEvent) => {
@@ -250,6 +284,11 @@ export function ChecklistPage(_props: Props) {
     if (!st || st.pointerId !== e.pointerId) return
     const dx = e.clientX - st.startX
     const dy = e.clientY - st.startY
+    const hold = holdRef.current
+    if (hold && hold.pointerId === e.pointerId) {
+      if (hold.fired) return // F-LT-02: the hold already marked it; this touch does nothing else
+      if (Math.hypot(dx, dy) > GESTURES.holdCancelPx) clearHold() // swipe-to-tick takes over
+    }
 
     if (!st.engaged) {
       if (!shouldEngagePaint({ dx, dy })) return
@@ -310,6 +349,9 @@ export function ChecklistPage(_props: Props) {
   }
 
   const finishPaint = (e: ReactPointerEvent, didTap: boolean) => {
+    const hold = holdRef.current
+    const held = !!hold && hold.pointerId === e.pointerId && hold.fired
+    if (hold && hold.pointerId === e.pointerId) clearHold()
     const st = paintRef.current
     paintRef.current = null
     if (st?.path) for (const roll of new Set(st.path.map((c) => c.roll))) { const el = rowRefs.current.get(roll); el?.style.removeProperty('--wash-x'); if (el) delete el.dataset.wash }
@@ -328,7 +370,7 @@ export function ChecklistPage(_props: Props) {
     setGlowKeys((g) => (g.size ? new Set() : g))
     if (st.fromName) return // a name touch never toggles a box by itself
 
-    if (didTap) {
+    if (didTap && !held) {
       haptic('light')
       tapCell(st.startRoll, st.startDate)
     }
@@ -382,12 +424,15 @@ export function ChecklistPage(_props: Props) {
     const h = nameHoldRef.current
     if (!h || h.pointerId !== e.pointerId) return
     const move = Math.hypot(e.clientX - h.startX, e.clientY - h.startY)
-    if (move > 10) clearNameHold()
+    if (move > GESTURES.holdCancelPx) clearNameHold()
   }
 
   const onNamePointerUp = (e: ReactPointerEvent) => {
     const h = nameHoldRef.current
     if (!h || h.pointerId !== e.pointerId) return
+    // F-CH-01: still here = no long-press Select, no swipe, finger stayed put → a short tap
+    const still = Math.hypot(e.clientX - h.startX, e.clientY - h.startY) <= GESTURES.holdCancelPx && !paintRef.current?.engaged
+    nameTapRef.current = still ? h.roll : null
     clearNameHold()
   }
 
@@ -509,6 +554,15 @@ export function ChecklistPage(_props: Props) {
   const closeMenu = (refocus = false) => { setToolsOpen(false); if (refocus) requestAnimationFrame(() => menuBtnRef.current?.focus()) }
   const [qoOpen, setQoOpen] = useState(false)
   useBackLayer(qoOpen ? 1 : 0, () => setQoOpen(false))
+  useBackLayer(childRoll != null ? 1 : 0, () => setChildRoll(null))
+  const childName = (roll: number) => rosterFor(activeClassKey).find((x) => x.roll === roll)?.name ?? `Roll ${roll}`
+  // F-SK-01: Skip is immediate (no confirm, no reason); the toast's Undo puts it back.
+  const skipChild = (roll: number, date: string) => {
+    const r = m.toggleSkip(roll, date)
+    if (r == null) return
+    haptic(r ? 'medium' : 'light')
+    toast(`${dm(date)} ${r ? 'skipped' : 'un-skipped'} for ${childName(roll)}`, { action: { label: 'Undo', run: () => doUndoRef.current('undo') } })
+  }
   useEffect(() => {
     const open = () => setQoOpen(true)
     window.addEventListener('sow:quick-overview', open)
@@ -836,6 +890,21 @@ export function ChecklistPage(_props: Props) {
           }}
         />
       ) : null}
+      {childRoll != null ? (
+        <ChildHistorySheet
+          name={childName(childRoll)}
+          roll={childRoll}
+          classLabel={m.classLabel}
+          rows={childHistoryRows(
+            new Map([...sessionDatesFor(activeClassKey), ...m.dates.map((d) => [d.date, d.topic] as [string, string])]),
+            (date) => m.getMark(childRoll, date),
+            Date.now(),
+          )}
+          onTick={(date, value) => { haptic('light'); m.setSetCell(childRoll, date, value) }}
+          onSkip={(date) => skipChild(childRoll, date)}
+          onClose={() => setChildRoll(null)}
+        />
+      ) : null}
       {qoOpen ? (
         <QuickOverviewSheet
           classLabel={m.classLabel}
@@ -906,7 +975,8 @@ export function ChecklistPage(_props: Props) {
                     onPointerDown={(e) => onNamePointerDown(e, r.roll)}
                     onPointerMove={(e) => { onNamePointerMove(e); onCheckPointerMove(e) }}
                     onPointerUp={(e) => { onNamePointerUp(e); onCheckPointerUp(e) }}
-                    onPointerCancel={(e) => { clearNameHold(); finishPaint(e, false) }}
+                    onPointerCancel={(e) => { clearNameHold(); nameTapRef.current = null; finishPaint(e, false) }}
+                    onClick={() => { if (nameTapRef.current === r.roll && !select.active) setChildRoll(r.roll); nameTapRef.current = null }}
                     onContextMenu={(e) => e.preventDefault()}
                   >
                     {r.name}
@@ -915,12 +985,15 @@ export function ChecklistPage(_props: Props) {
                   {m.visibleDates.map((d, colIndex) => {
                     const on = m.isOn(r.roll, d.date)
                     const tgt = glowKeys.has(`${r.roll}|${colIndex}`)
+                    const late = on && m.mode === 'set' && m.isLateCell(r.roll, d.date) // F-LT-01 amber notch
+                    const skipped = !on && m.isSkippedCell(r.roll, d.date) // F-SK-01
+                    const holding = holdCell === `${r.roll}|${d.date}` // F-LT-02 ring
                     return (
                       <div
                         key={d.date}
                         role="checkbox"
                         aria-checked={on}
-                        aria-label={`${r.name}, roll ${r.roll}, ${d.dayLabel}${m.visibleDates.length === 2 ? `, date ${colIndex + 1} of 2` : ''}`}
+                        aria-label={`${r.name}, roll ${r.roll}, ${d.dayLabel}${m.visibleDates.length === 2 ? `, date ${colIndex + 1} of 2` : ''}${late ? ', late' : ''}${skipped ? ', skipped' : ''}`}
                         tabIndex={rowIndex === kbRow && colIndex === kbCol ? 0 : -1}
                         data-cell={`${rowIndex}-${colIndex}`}
                         onKeyDown={(e) => onCellKey(e, rowIndex, colIndex, r.roll, d.date)}
@@ -932,8 +1005,12 @@ export function ChecklistPage(_props: Props) {
                         onPointerCancel={(e) => finishPaint(e, false)}
                         onContextMenu={(e) => e.preventDefault()}
                       >
-                        <div className={`sw-check${on ? ' on' : ''}${on && m.isDerived(r.roll, d.date) ? ' derived' : ''}${tgt ? ' tgt' : ''}${tgt && swipeStyle === 'blue' ? ' pending' : ''}`}>
-                          {on ? <CheckMark size={12} /> : null}
+                        <div
+                          className={`sw-check${on ? ' on' : ''}${on && m.isDerived(r.roll, d.date) ? ' derived' : ''}${tgt ? ' tgt' : ''}${tgt && swipeStyle === 'blue' ? ' pending' : ''}${late ? ' late' : ''}${skipped ? ' skipped' : ''}${holding ? ' holding' : ''}`}
+                          style={holding ? ({ '--hold-ms': `${holdMs}ms` } as CSSProperties) : undefined}
+                        >
+                          {on ? <CheckMark size={12} /> : skipped ? <DashMark size={12} /> : null}
+                          {late ? <span className="late-notch" aria-hidden /> : null}
                         </div>
                       </div>
                     )

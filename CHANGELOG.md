@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.48.0-beta.1 — 2026-12-03 (Asia/Calcutta) · Beta (separate site)
+
+Steve t211u (Option B, per-child skip, hold to back-date) and t213u ("Do it."). Stable /sow/ untouched (v0.47.2). Rollback: set `BETA_REF` in steph1420/sow-beta back to `v0.47.1`. Backup: `/workspace/backups/sow-pre-v0.48.0-beta.1-20261203-1636.tgz`. **Code.js change: NO** (live bridge stays 0.46.2). New bridge file `apps-script/Code.v0.48.0.js` — not deployed; Steve deploys.
+- **Child history sheet (F-CH-01):** a short tap on a name opens that child's dates, newest first (date · topic · tick). Long-press stays Select.
+- **Late ticks (F-LT-01):** amber notch on a Set tick marked after midnight IST at the end of its day. No clock times shown; a tick with no marked time is never late.
+- **Mark on time (F-LT-02):** press-and-hold a past date's tick box (Set mode) → ticked on time, toast "Marked on time" + Undo. Ticking in the child sheet also counts on time. Settings › Classroom › Hold to mark on time: Short 160 / Medium 300 (default) / Long 480 ms. Moving > 10 px cancels; ignored on today.
+- **Skip one child for one date (F-SK-01):** Skip chip on past unticked rows; immediate, Undo toast. The child leaves pending, Share and Quick overview / Overview counts for that date only.
+- **Storage:** marks gain `markedAt`, `backDated`, `skipped`, `extraAt` on the device. With bridge 0.46.2 these stay on the device: an extras-only change keeps the tick stamp, the push payload is byte-for-byte the 0.46 one, and a pull keeps the phone's extras. With bridge ≥ 0.48 they sync via Ticks K–N.
+- **Bridge 0.48.0 (file only):** Ticks K skipped · L markedAt · M backDated · N extraAt; written only for ops with a valid, newer `extraAt`; headers only once extras exist. Same pushes without extras give the same sheet and pull state as 0.46.2 (test).
+- **Config:** `TIMINGS.backDateHoldMs`, `BACKDATE_HOLD_OPTIONS`, `GESTURES.holdCancelPx`, `LATE.istOffsetMs` in `src/config`; new colours/sizes are tokens in `tokens.css`.
+- Tests: `src/data/late.test.ts`, `src/data/tickMeta.test.ts`, `src/data/tickMeta.persist.test.ts`, `src/sync/tickExtras.test.ts`, `src/checklist/chrome/childHistory.test.tsx`, `src/prefs/backDateHold.test.ts`, `src/lib/undoLabel.v048.test.ts`, Share/progress skip in `src/share/shareTemplates.test.ts`, config additions, `apps-script/test/v048.test.ts`.
+- Known gap (standards rule 9): sync is still timestamp-based (no op-log), as on Stable.
+
 ## 0.47.2 — 2026-11-30 (Asia/Calcutta) · Stable (/sow/)
 
 Steve t185u/t190u ("Let's fix it!"): the phone's browser cleared the app's on-device database (marks, pairing token, snapshots) while localStorage survived; the app then showed demo data (Wed 28 · Mon 2) without saying so, and Sync now stayed greyed after pasting the token. Rollback: re-deploy tag `v0.47.1` (commit `0101a8d`, bundle `index-CvBaWCJK.js`); branch `backup/pre-v0.47.2`. **Code.js change: NO.** No sync or contract changes.

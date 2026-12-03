@@ -5,6 +5,13 @@ export function describeUndo(e: UndoEntry, kind: 'undo' | 'redo', c: UndoCtx): s
   if (e.session) return e.session.label[kind]
   const verb = kind === 'undo' ? 'Undid' : 'Redid'
   const pairs = e.redo.map((after, i) => ({ after, before: e.undo[i]! }))
+  // v0.48.0-beta.1 F-SK-01 / F-LT-02: Skip and on-time-only steps name themselves
+  if (pairs.length === 1) {
+    const { before: b, after: a } = pairs[0]!
+    const who = `${c.name(a.roll)} · ${c.dayNum(a.date)}`
+    if (!!b.skipped !== !!a.skipped && b.set === a.set) return `${verb} ${a.skipped ? 'skip' : 'unskip'} · ${who}`
+    if (b.set && a.set && !b.backDated && a.backDated) return `${verb} on time · ${who}`
+  }
   const field = pairs.some((p) => p.before && p.before.submitted !== p.after.submitted) && !pairs.some((p) => p.before && p.before.set !== p.after.set) ? 'submitted' : 'set'
   const on = pairs.filter((p) => p.after[field]).length >= pairs.length / 2
   const what = field === 'set' ? (on ? 'tick' : 'untick') : on ? 'submitted' : 'unsubmitted'

@@ -25,7 +25,8 @@ import { OfflineError, discoverTabs, fetchSheetCsv, type Discovery } from './gvi
 import { parseEngTabLite, sheetDateToIsoAcademic } from './parseEngLite'
 import { loadPrefs } from '../prefs/appPrefs'
 import { extractSheetId } from './sheetId'
-import { BridgeError, bridgeAtLeast, bridgeCall, buildPushPayload, gvizState, stateToApp, subMigrations, type BridgeState, type PushResult } from './bridge'
+import { mergeTickExtras as keepExtras } from './tickExtras'
+import { BridgeError, EXTRAS_BRIDGE_MIN, bridgeAtLeast, bridgeCall, buildPushPayload, gvizState, stateToApp, subMigrations, type BridgeState, type PushResult } from './bridge'
 import { listRosterMeta } from '../data'
 import { remainingAfterPush, sessionOps } from './topicEdits'
 import { remainingStructs, ticksOutsideStructs } from './structOps'
@@ -215,6 +216,7 @@ async function pullTabs(tabs: DiscoveredTab[], discovery?: Discovery): Promise<S
         if (localNewer) stat.kept++
         await putMark({
           ...m,
+          ...keepExtras(existing, { ...m, set: localNewer ? existing!.set : m.set }), // v0.48.0-beta.1: gviz never carries extras
           set: localNewer ? existing!.set : m.set,
           submitted: prev ? (existing?.submitted ?? false) : false,
           updatedAt: localNewer ? existing!.updatedAt : now,
@@ -372,7 +374,7 @@ async function applyBridgeState(state: BridgeState): Promise<{ students: number;
     if (cur && cur.submitted !== submitted) changed++
     const subOff = m.set && (hasOff ? !!m.subOff : !!cur?.subOff)
     if (cur && !!cur.subOff !== subOff) changed++
-    const row = { ...m, name: m.name || cur?.name || '', submitted, subOff }
+    const row: typeof m = { ...m, name: m.name || cur?.name || '', submitted, subOff, ...keepExtras(cur, m) }
     delete (row as { sheetSub?: boolean }).sheetSub
     await putMark(sheetSub === undefined ? row : { ...row, sheetSub }, { fromSheet: true })
   }
@@ -395,7 +397,8 @@ const isBridgeState = (x: unknown): x is BridgeState => {
 export async function syncViaBridge(settings: Settings): Promise<SyncReport> {
   const started = new Date().toISOString()
   const allMarks = await (await getDb()).getAll('marks')
-  const payload = buildPushPayload(allMarks, await listRosterMeta(), settings.bridgeSyncAt)
+  // v0.48.0-beta.1: only a ≥ 0.48 bridge gets the tick extras; the live 0.46.2 bridge gets the exact old payload.
+  const payload = buildPushPayload(allMarks, await listRosterMeta(), settings.bridgeSyncAt, { extras: bridgeAtLeast(settings.bridgeVersion, EXTRAS_BRIDGE_MIN) })
   const subs = bridgeAtLeast(settings.bridgeVersion, '0.46') ? subMigrations(allMarks) : [] // v0.46.0 (t5u): migrate old manual Submitted
   const sentTopics = { ...(settings.topicEdits ?? {}) }
   const sessions = sessionOps(sentTopics)

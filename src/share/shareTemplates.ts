@@ -1,3 +1,4 @@
+import { isSkipped } from '../data/tickMeta'
 import { isSubmitted } from '../data/submitted'
 /**
  * Share templates (v0.28.0, locked Steve t164u) — pure logic.
@@ -70,7 +71,7 @@ export const COUNT_CHIPS = ['{count}', '{count.set}', '{count.notSet}', '{count.
 export const isSubmittedToken = (t: string) => /submitted/i.test(t)
 
 type RosterRow = { roll: number; name: string; left?: boolean }
-type MarkCell = { set?: boolean; submitted?: boolean }
+type MarkCell = { set?: boolean; submitted?: boolean; skipped?: boolean }
 
 /** Name buckets for class × date (roll order; left only in `left`). */
 export function buildShareLists(roster: RosterRow[], marks: Record<string, MarkCell | undefined>, date: string): ShareLists {
@@ -82,8 +83,9 @@ export function buildShareLists(roster: RosterRow[], marks: Record<string, MarkC
       out.left.push(name)
       continue
     }
-    out.active.push(name)
     const m = marks[`${s.roll}|${date}`]
+    if (m && isSkipped(m)) continue // v0.48.0-beta.1 F-SK-01: a skipped child is out of Share for this date only
+    out.active.push(name)
     ;(m?.set ? out.set : out.notSet).push(name)
     ;(isSubmitted(m) ? out.submitted : out.notSubmitted).push(name)
   }

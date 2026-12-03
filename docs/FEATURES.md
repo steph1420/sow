@@ -10,6 +10,7 @@ Status tags:
 - **LIVE on Stable v0.47.2** — in the app now (the “since” note is when it first landed).
 - **Deferred** — agreed, parked.
 - **Locked not built** — agreed, not in this app.
+- **Beta v0.48.0-beta.1** — on the Beta site only (not on Stable /sow/); F-LT-01, F-LT-02, F-CH-01, F-SK-01 below.
 
 House rules:
 - Fake / demo names only in examples. Tokens, sheet IDs and admission numbers are never written in this sheet.
@@ -124,6 +125,31 @@ House rules:
 ### F-CL-12 Keyboard (checklist)
 - **Status:** LIVE on Stable v0.47.2.
 - **Keys:** Arrows move; PgUp/PgDn jump ten rows; Home/End first or last; Space/Enter tick; 1/2 tick a date; L Left; D dates; M Set ⇄ Submitted; P pending only; O quick overview; A tick/untick all. `?` anywhere opens the shortcuts sheet. Settings › Keyboard shortcuts lists the same set.
+
+
+### F-CH-01 Child history sheet (tap a name)
+- **Status:** Beta v0.48.0-beta.1 (Steve t211u Option B, t213u). Not on Stable.
+- **How to use it:** A short tap on a child's name opens a bottom sheet with that child's dates, newest first: date, topic, tick. Long-press on the name is still Select (800 ms); a swipe from the name still ticks.
+- **Rules:** No clock times are shown. An amber notch marks a late tick (F-LT-01). Ticking a row here counts on time (a back-date, F-LT-02). Past unticked rows show a Skip chip (F-SK-01); tapping SKIPPED un-skips. Code: `src/checklist/chrome/ChildHistorySheet.tsx`, `childHistory.ts`.
+
+### F-LT-01 Late ticks (amber notch)
+- **Status:** Beta v0.48.0-beta.1.
+- **Rules:** A Set tick is late when it was marked at or after midnight IST at the end of the date's scheduled day. Each tick keeps the time it was turned on (`markedAt`, never shown). A tick with no known marked time (older ticks, ticks from the sheet or another phone before bridge 0.48) is never guessed late. A back-dated tick is never late. Code: `src/data/late.ts`, `src/data/tickMeta.ts`.
+
+### F-LT-02 Mark on time (back-date)
+- **Status:** Beta v0.48.0-beta.1.
+- **How to use it:** In Set mode, press and hold a past date's tick box: a ring grows, then the box ticks as on time and a "Marked on time" toast offers Undo. Moving more than 10 px cancels (swipe-to-tick takes over); lifting early is a normal tap (late if the date is past). Ignored on today and future dates.
+- **Settings:** Settings › Classroom › Hold to mark on time: Short 160 ms · Medium 300 ms (default) · Long 480 ms. This device only (not synced).
+
+### F-SK-01 Skip one child for one date
+- **Status:** Beta v0.48.0-beta.1.
+- **How to use it:** In the child history sheet, Skip on a past unticked row. Immediate, no confirm, no reason; the row greys and shows SKIPPED; the toast has Undo.
+- **Rules:** For that date only, the child is not pending, not in Pending only, not in Share lists, and not counted in Quick overview or Overview progress. Ticking the child again clears the skip. In the grid a skipped box shows a dashed dash.
+
+### Tick extras: where they are kept (v0.48.0-beta.1)
+- `markedAt`, `backDated`, `skipped` (+ `extraAt`, when they last changed) are saved on this device with each mark.
+- With the live bridge (0.46.2) they stay on this device only: an extras-only change keeps the tick's time stamp, so nothing new is pushed and Ticks A–J are untouched.
+- Bridge 0.48.0 (`apps-script/Code.v0.48.0.js`, not deployed) stores them in Ticks K skipped · L markedAt · M backDated · N extraAt. The app sends them only when the bridge reports ≥ 0.48.
 
 ---
 

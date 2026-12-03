@@ -52,6 +52,19 @@
   --accent-soft: color-mix(in srgb, var(--tint) 14%, transparent);
   --shadow-pop: 0 16px 48px rgba(0, 0, 0, 0.55);
   --scrim: rgba(0, 0, 0, 0.48);
+  /* v0.48.0-beta.1 (t213u): F-LT-01 late notch · F-LT-02 hold ring · F-CH-01 child sheet · F-SK-01 skipped */
+  --late: var(--warn);
+  --late-notch-w: 7px;
+  --hold-ring: color-mix(in srgb, var(--tint) 55%, transparent);
+  --hold-ring-w: 2px;
+  --skip-fg: var(--text-ter);
+  --skip-bg: color-mix(in srgb, var(--text-ter) 14%, transparent);
+  --sheet-r: 20px;
+  --sheet-max-h: 78vh;
+  --grabber-w: 36px;
+  --grabber-h: 4px;
+  --ch-date-w: 64px;
+  --hit-min: 44px;
 }
 
 *,

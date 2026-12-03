@@ -1,3 +1,4 @@
+import type { TickMeta } from '../data/tickMeta'
 /** Per-key undo/redo stacks — pure logic for Phase B marks. */
 
 export type MarkSnap = {
@@ -6,7 +7,7 @@ export type MarkSnap = {
   set: boolean
   submitted: boolean
   subOff?: boolean
-}
+} & TickMeta
 
 /** v0.44.2 (t52u): a whole-date step (delete / move) — ONE undo entry that restores date + topic + ticks together. */
 export type SessionStep = { label: { undo: string; redo: string }; run: (kind: 'undo' | 'redo') => void; date?: string; /** survives Sync (delete steps: the sheet has nothing for that date, so restoring can't clobber pulled data) */ keepOnSync?: boolean }

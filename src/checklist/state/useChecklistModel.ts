@@ -19,6 +19,8 @@ import { usePrefs } from '../../prefs/PrefsContext'
 import { TIMINGS } from '../../config'
 import { cancelGrace, startGrace, type GraceMap } from '../pendingGrace'
 import { fieldValue, isDerivedTap, paintField, submittedSource, toggleField } from '../../data/submitted'
+import { applyTickChange, isSkipped, metaOf } from '../../data/tickMeta'
+import { isLate, isPastDue } from '../../data/late'
 
 function getMark(marks: MarksMap, roll: number, date: string) {
   return marks[markKey(roll, date)] ?? { set: false, submitted: false }
@@ -27,6 +29,9 @@ function getMark(marks: MarksMap, roll: number, date: string) {
 function fieldOf(m: { set: boolean; submitted: boolean; subOff?: boolean }, mode: MarkMode): boolean {
   return fieldValue(m, mode) // v0.46.0: Submitted shows manual OR Set
 }
+/** v0.48.0-beta.1 F-SK-01: a skipped child counts as done for that date (not pending). */
+const doneOf = (m: ReturnType<typeof getMark>, mode: MarkMode) => fieldOf(m, mode) || isSkipped(m)
+type CommitOpts = { backDate?: boolean; skip?: boolean }
 
 function classLabelOf(key: ClassKey): string {
   return prettyClassLabel(key)
@@ -80,7 +85,7 @@ export function useChecklistModel() {
       setMarks((prev) => {
         const next = { ...prev }
         for (const s of snaps) {
-          next[markKey(s.roll, s.date)] = { set: s.set, submitted: s.submitted, subOff: !!s.subOff }
+          next[markKey(s.roll, s.date)] = { set: s.set, submitted: s.submitted, subOff: !!s.subOff, ...metaOf(s) }
         }
         return next
       })
@@ -89,19 +94,22 @@ export function useChecklistModel() {
   )
 
   const commitMarks = useCallback(
-    (changes: { roll: number; date: string; set: boolean; submitted: boolean; subOff?: boolean }[]) => {
+    (changes: { roll: number; date: string; set: boolean; submitted: boolean; subOff?: boolean }[], opts: CommitOpts = {}) => {
       if (!changes.length) return
+      const now = new Date().toISOString()
       const before: MarkSnap[] = []
       const after: MarkSnap[] = []
       for (const c of changes) {
         const cur = getMark(marks, c.roll, c.date)
-        before.push({ roll: c.roll, date: c.date, set: cur.set, submitted: cur.submitted, subOff: !!cur.subOff })
-        after.push({ roll: c.roll, date: c.date, set: c.set, submitted: c.submitted, subOff: !!c.subOff })
+        before.push({ roll: c.roll, date: c.date, set: cur.set, submitted: cur.submitted, subOff: !!cur.subOff, ...metaOf(cur) })
+        // v0.48.0-beta.1 F-LT-01/F-LT-02/F-SK-01: marked time, back-date and skip ride along with every change
+        after.push({ roll: c.roll, date: c.date, ...applyTickChange(cur, c, { now, ...opts }) })
       }
       setMarks((prev) => {
         const next = { ...prev }
-        for (const c of changes) {
-          next[markKey(c.roll, c.date)] = { set: c.set, submitted: c.submitted, subOff: !!c.subOff }
+        for (const a of after) {
+          const { roll, date, ...cell } = a
+          next[markKey(roll, date)] = cell
         }
         return next
       })
@@ -112,14 +120,54 @@ export function useChecklistModel() {
   )
 
   const toggleCell = useCallback(
-    (roll: number, date: string) => {
+    (roll: number, date: string, opts: { backDate?: boolean } = {}) => {
       const cur = getMark(marks, roll, date)
       const next = toggleField(cur, mode)
-      commitMarks([{ roll, date, ...next }])
+      commitMarks([{ roll, date, ...next }], opts)
       return isDerivedTap(cur, mode) // t16u: caller shows the warning toast with Undo
     },
     [marks, mode, commitMarks],
   )
+
+  /** v0.48.0-beta.1 F-CH-01: child sheet tick — sets Set (any mode); a past date's tick counts on time (back-date). */
+  const setSetCell = useCallback(
+    (roll: number, date: string, value: boolean) => {
+      const cur = getMark(marks, roll, date)
+      commitMarks([{ roll, date, ...paintField(cur, 'set', value) }], { backDate: value && isPastDue(date, Date.now()) })
+    },
+    [marks, commitMarks],
+  )
+
+  /** v0.48.0-beta.1 F-LT-02: hold on a past date's tick box → Set ticked and counted on time. False = nothing to do. */
+  const backDateCell = useCallback(
+    (roll: number, date: string): boolean => {
+      const cur = getMark(marks, roll, date)
+      if (cur.set && cur.backDated) return false
+      commitMarks([{ roll, date, set: true, submitted: cur.submitted, subOff: !!cur.subOff }], { backDate: true })
+      return true
+    },
+    [marks, commitMarks],
+  )
+
+  /** v0.48.0-beta.1 F-SK-01: Skip / un-skip this child for this date (unticked rows only). Returns the new state, or null. */
+  const toggleSkip = useCallback(
+    (roll: number, date: string): boolean | null => {
+      const cur = getMark(marks, roll, date)
+      if (cur.set || cur.submitted) return null
+      const skip = !cur.skipped
+      commitMarks([{ roll, date, set: false, submitted: false, subOff: false }], { skip })
+      return skip
+    },
+    [marks, commitMarks],
+  )
+
+  /** F-LT-01: amber notch — a Set tick marked after its day ended (IST), not back-dated. Unknown time → never late. */
+  const isLateCell = useCallback((roll: number, date: string) => {
+    const m = getMark(marks, roll, date)
+    return m.set && isLate(m.markedAt, date, !!m.backDated) === true
+  }, [marks])
+  const isSkippedCell = useCallback((roll: number, date: string) => isSkipped(getMark(marks, roll, date)), [marks])
+  const pastDue = useCallback((date: string) => isPastDue(date, Date.now()), [])
 
   /** t16u Undo: put the auto (derived) Submitted back — clears the off override, Set untouched. */
   // The toast's Undo runs after later renders: read the newest marks/commit through refs, not the tap-time closure.
@@ -214,7 +262,7 @@ export function useChecklistModel() {
         if (!hit) return false
       }
       if (pendingOnly) {
-        const allDone = visibleDates.every((d) => fieldOf(getMark(marks, r.roll, d.date), mode))
+        const allDone = visibleDates.every((d) => doneOf(getMark(marks, r.roll, d.date), mode))
         if (allDone && !(graceMs > 0 && prev?.has(r.roll) && !leftRef.current.has(r.roll))) return false
       }
       return true
@@ -225,7 +273,7 @@ export function useChecklistModel() {
   }, [roster, query, pendingOnly, visibleDates, marks, mode, viewKey, grace, leaving, graceMs]) // eslint-disable-line react-hooks/exhaustive-deps
 
   /** Rows shown in Pending only whose marks are all done (= lingering). */
-  const doneShown = useMemo(() => (pendingOnly ? filteredRoster.filter((r) => visibleDates.every((d) => fieldOf(getMark(marks, r.roll, d.date), mode))).map((r) => r.roll) : []), [filteredRoster, pendingOnly, visibleDates, marks, mode])
+  const doneShown = useMemo(() => (pendingOnly ? filteredRoster.filter((r) => visibleDates.every((d) => doneOf(getMark(marks, r.roll, d.date), mode))).map((r) => r.roll) : []), [filteredRoster, pendingOnly, visibleDates, marks, mode])
   // Start grace for newly done rows; cancel grace when a row is unticked again.
   useEffect(() => {
     const done = new Set(doneShown)
@@ -275,7 +323,8 @@ export function useChecklistModel() {
 
   const progressFor = useCallback(
     (date: string) => {
-      const active = roster.filter((r) => !r.left)
+      // v0.48.0-beta.1 F-SK-01: a skipped child is out of that date's count
+      const active = roster.filter((r) => !r.left && !isSkipped(getMark(marks, r.roll, date)))
       let n = 0
       for (const r of active) if (fieldOf(getMark(marks, r.roll, date), mode)) n++
       return { n, total: active.length }
@@ -314,6 +363,12 @@ export function useChecklistModel() {
     isOn,
     progressFor,
     toggleCell,
+    backDateCell,
+    setSetCell,
+    toggleSkip,
+    isLateCell,
+    isSkippedCell,
+    pastDue,
     restoreDerived,
     isDerived,
     setCellsValue,

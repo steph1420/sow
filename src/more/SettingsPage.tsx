@@ -3,6 +3,8 @@ import { MoreChrome } from './MoreChrome'
 import { InstallSection } from '../pwa/InstallUI'
 import './more.css'
 import { BackupsSection } from '../backup/Backups'
+import { usePrefs } from '../prefs/PrefsContext'
+import { BACKDATE_HOLD_OPTIONS } from '../config'
 
 type Props = {
   onBack: () => void
@@ -31,6 +33,8 @@ export function SettingsPage({
   onOpenAbout,
   onOpenSharing,
 }: Props) {
+  const { prefs, setPref } = usePrefs()
+  const hold = prefs['gestures.backDateHoldMs']
   return (
     <MoreChrome title="Settings" onBack={onBack}>
       <div className="more-hint">Marking · sync · look & feel · teacher tools</div>
@@ -103,6 +107,20 @@ export function SettingsPage({
           </span>
           <span className="chev">›</span>
         </button>
+        {/* v0.48.0-beta.1 (t213u) F-LT-02: how long a press on a past date's tick box takes to mark it on time. */}
+        <label className="more-row g-row-like hold-on-time">
+          <span className="g-ico blue" aria-hidden>
+            ◔
+          </span>
+          <span className="g-body">
+            <span className="g-title">Hold to mark on time</span>
+            <span className="g-sub">Press a past tick box · counts on time</span>
+          </span>
+          <span className="meta">{(BACKDATE_HOLD_OPTIONS.find((o) => o.value === hold) ?? BACKDATE_HOLD_OPTIONS[1]!).label}</span>
+          <select className="select-overlay" aria-label="Hold to mark on time" value={String(hold)} onChange={(e) => setPref('gestures.backDateHoldMs', Number(e.target.value))}>
+            {BACKDATE_HOLD_OPTIONS.map((o) => <option key={o.value} value={String(o.value)}>{o.label} · {o.value} ms</option>)}
+          </select>
+        </label>
       </div>
 
       {/* v0.45.0: Backups — automatic snapshots, Back up now, restore. */}

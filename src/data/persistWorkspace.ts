@@ -1,5 +1,6 @@
 import type { MarksMap, StudentRow } from '../checklist/types'
 import { markKey } from '../checklist/types'
+import { metaOf, sameMeta, type TickMeta } from './tickMeta'
 import { ROSTERS, seedAllMarks, WORKSPACE_DATES } from '../demo/workspaceData'
 import { CLASS_KEYS, type ClassKey, markId as makeMarkId, studentId } from './types'
 import {
@@ -15,13 +16,16 @@ import {
 export type MarksByClass = Record<ClassKey, MarksMap>
 export type RostersByClass = Record<ClassKey, StudentRow[]>
 
-export function marksToMap(marks: { roll: number; date: string; set: boolean; submitted: boolean; subOff?: boolean }[]): MarksMap {
+export function marksToMap(marks: ({ roll: number; date: string; set: boolean; submitted: boolean; subOff?: boolean } & TickMeta)[]): MarksMap {
   const m: MarksMap = {}
   for (const row of marks) {
-    m[markKey(row.roll, row.date)] = { set: row.set, submitted: row.submitted, ...(row.subOff ? { subOff: true } : {}) }
+    m[markKey(row.roll, row.date)] = { set: row.set, submitted: row.submitted, ...(row.subOff ? { subOff: true } : {}), ...metaOf(row) }
   }
   return m
 }
+
+/** v0.48.0-beta.1: stamp for a row that only ever had extras (never a tick) — older than any sync, so a 0.46 bridge never gets it. */
+const NEVER_TICKED_AT = new Date(0).toISOString()
 
 export function emptyMarksByClass(): MarksByClass {
   const out = {} as MarksByClass
@@ -127,11 +131,15 @@ export async function persistClassMarks(
       const cell = marks[markKey(roll, date)] ?? { set: false, submitted: false }
       const id = makeMarkId(classKey, roll, date)
       const prev = existing.get(id)
-      if (prev && prev.set === cell.set && prev.submitted === cell.submitted && !!prev.subOff === !!cell.subOff) continue
-      if (!prev && !cell.set && !cell.submitted) continue // v0.44.1: no blank row per pupil for a new/moved date (TEST copy: 2 ticks → 45 rows)
+      const coreSame = !!prev && prev.set === cell.set && prev.submitted === cell.submitted && !!prev.subOff === !!cell.subOff
+      const metaSame = sameMeta(prev ?? {}, cell)
+      if (coreSame && metaSame) continue
+      if (!prev && !cell.set && !cell.submitted && !cell.skipped) continue // v0.44.1: no blank row per pupil for a new/moved date (TEST copy: 2 ticks → 45 rows)
       const topic = slots.find((x) => x.date === date)?.topic ?? prev?.topic ?? ''
+      const base = { ...(prev ?? {}) }
+      delete base.markedAt; delete base.backDated; delete base.skipped
       await putMark({
-        ...(prev ?? {}),
+        ...base,
         markId: id,
         classKey,
         roll,
@@ -141,7 +149,10 @@ export async function persistClassMarks(
         set: cell.set,
         submitted: cell.submitted,
         subOff: !!cell.subOff,
-        updatedAt: ts,
+        ...metaOf(cell),
+        // v0.48.0-beta.1: an extras-only change keeps the tick stamp, so a 0.46 bridge never sees it (F-SK-01 stays on this device)
+        updatedAt: coreSame ? prev!.updatedAt : prev || cell.set || cell.submitted ? ts : NEVER_TICKED_AT,
+        ...(metaSame ? (prev?.extraAt ? { extraAt: prev.extraAt } : {}) : { extraAt: ts }),
       })
       changed++
     }

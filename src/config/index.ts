@@ -13,6 +13,20 @@ export const TIMINGS = {
   wheelIdleMs: 150,
   /** Panel slide. */
   panelSlideMs: 180,
+  /** v0.48.0-beta.1 (t213u) F-LT-02: press-and-hold on a tick box marks it on time (back-date). Default = Medium. */
+  backDateHoldMs: 300,
+  /** F-SK-01 / F-LT-02: Undo toasts for Skip and Marked on time stay this long. */
+  undoToastMs: 4000,
+} as const
+
+/** v0.48.0-beta.1 (t213u) F-LT-02: a hold is cancelled once the finger moves this far (swipe-to-tick takes over). */
+export const GESTURES = {
+  holdCancelPx: 10,
+} as const
+
+/** v0.48.0-beta.1 (t209u) F-LT-01: a copy is late once marked after midnight IST at the end of its scheduled day. */
+export const LATE = {
+  istOffsetMs: 330 * 60 * 1000,
 } as const
 
 const clamp = (v: unknown, lo: number, hi: number, dflt: number) => {
@@ -28,3 +42,13 @@ type Opt = { value: number; label: string }
 export const GRACE_OPTIONS: Opt[] = [0, 1500, 2000, 3000, 4000, 5000].map((value) => ({ value, label: value ? `${value / 1000} s${value === 3000 ? ' (default)' : ''}` : 'Off (hide at once)' }))
 export const SETTLE_OPTIONS: Opt[] = [80, 120, 200, 300].map((value) => ({ value, label: `${value} ms${value === 120 ? ' (default)' : ''}` }))
 export const THRESHOLD_OPTIONS: Opt[] = [12, 24, 40, 64].map((value) => ({ value, label: `${value} px${value === 24 ? ' (default)' : ''}` }))
+
+/** v0.48.0-beta.1 (t213u) F-LT-02: Settings › Hold to mark on time. */
+export const BACKDATE_HOLD_OPTIONS: Opt[] = [
+  { value: 160, label: 'Short' },
+  { value: TIMINGS.backDateHoldMs, label: 'Medium' },
+  { value: 480, label: 'Long' },
+]
+/** Only the three offered values are kept; anything else falls back to Medium. */
+export const clampBackDateHoldMs = (v: unknown): number =>
+  BACKDATE_HOLD_OPTIONS.some((o) => o.value === v) ? (v as number) : TIMINGS.backDateHoldMs
