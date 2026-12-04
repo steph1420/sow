@@ -269,9 +269,10 @@ export function ChecklistPage(_props: Props) {
         if (!h || h.pointerId !== pointerId) return
         h.fired = true
         setHoldCell(null)
-        if (m.backDateCell(roll, date)) {
+        const skipped = m.backDateCell(roll, date)
+        if (skipped) {
           haptic('medium')
-          toast('Marked on time', { action: { label: 'Undo', run: () => doUndoRef.current('undo') } })
+          tickToast('On time', roll, skipped, () => doUndoRef.current('undo'))
         } else haptic('light')
       }, holdMs)
       holdRef.current = { timer, pointerId, fired: false }
@@ -530,7 +531,15 @@ export function ChecklistPage(_props: Props) {
   const todayIso = (() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` })()
   // v0.46.0-beta.3 (t16u): tapping an auto (derived) Submitted unticks it → short warning + Undo that restores the auto tick.
   const tapCell = (roll: number, date: string) => {
-    if (m.toggleCell(roll, date)) toast('Auto Submitted unticked · Set stays on', { action: { label: 'Undo', run: () => m.restoreDerived(roll, date) } })
+    const { derived, skipped } = m.toggleCell(roll, date)
+    if (derived) toast('Auto Submitted unticked · Set stays on', { action: { label: 'Undo', run: () => m.restoreDerived(roll, date) } })
+    else if (skipped.length) tickToast('Marked', roll, skipped)
+  }
+  // v0.48.0-beta.2 F-SK-02: one toast for the tick and the earlier dates it skipped; Undo removes just those skips (the tick stays).
+  // Nothing skipped → the normal toast (or none), as before.
+  const tickToast = (lead: string, roll: number, skipped: string[], normalUndo?: () => void) => {
+    if (!skipped.length) { toast(lead, normalUndo ? { action: { label: 'Undo', run: normalUndo } } : undefined); return }
+    toast(`${lead} · ${skipped.length} earlier skipped`, { action: { label: 'Undo', run: () => m.unskipDates(roll, skipped) } })
   }
   // v0.41.0 (t101u): Undo / Redo name what they did in a toast with the opposite action.
   const doUndo = (kind: 'undo' | 'redo') => {
@@ -900,7 +909,7 @@ export function ChecklistPage(_props: Props) {
             (date) => m.getMark(childRoll, date),
             Date.now(),
           )}
-          onTick={(date, value) => { haptic('light'); m.setSetCell(childRoll, date, value) }}
+          onTick={(date, value) => { haptic('light'); const sk = m.setSetCell(childRoll, date, value); if (sk.length) tickToast('Marked', childRoll, sk) }}
           onSkip={(date) => skipChild(childRoll, date)}
           onClose={() => setChildRoll(null)}
         />

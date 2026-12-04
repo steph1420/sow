@@ -10,7 +10,7 @@ Status tags:
 - **LIVE on Stable v0.47.2** — in the app now (the “since” note is when it first landed).
 - **Deferred** — agreed, parked.
 - **Locked not built** — agreed, not in this app.
-- **Beta v0.48.0-beta.1** — on the Beta site only (not on Stable /sow/); F-LT-01, F-LT-02, F-CH-01, F-SK-01 below.
+- **Beta v0.48.0-beta.2** — on the Beta site only (not on Stable /sow/); F-LT-01, F-LT-02, F-CH-01, F-SK-01, F-SK-02 below.
 
 House rules:
 - Fake / demo names only in examples. Tokens, sheet IDs and admission numbers are never written in this sheet.
@@ -145,6 +145,13 @@ House rules:
 - **Status:** Beta v0.48.0-beta.1.
 - **How to use it:** In the child history sheet, Skip on a past unticked row. Immediate, no confirm, no reason; the row greys and shows SKIPPED; the toast has Undo.
 - **Rules:** For that date only, the child is not pending, not in Pending only, not in Share lists, and not counted in Quick overview or Overview progress. Ticking the child again clears the skip. In the grid a skipped box shows a dashed dash.
+
+### F-SK-02 Auto-skip earlier dates when a child is ticked
+- **Status:** Beta v0.48.0-beta.2 (Steve t214u/t215u). Not on Stable.
+- **How it works:** Ticking (Set) a child on a date skips that child's earlier dates that are still unticked, not Submitted by hand, and not already skipped. Ticked, skipped and later dates, and other children, are untouched. Unticking does not un-skip. Works for a normal tap (and keyboard), hold-to-mark-on-time and a tick in the child sheet; swipe, Tick all and Copy do not auto-skip. A date whose day is not over (IST) is never auto-skipped.
+- **Toast:** "Marked · N earlier skipped" (hold: "On time · N earlier skipped") with Undo. Toast Undo removes only the auto-skips; the main Undo reverts the tick and its auto-skips together.
+- **Submitted mode:** a Submitted-only tick never auto-skips (same rule as Skip: a child with a hand-ticked Submitted cannot be skipped for that date).
+- **Data:** uses the F-SK-01 `skipped` flag; device-only until bridge 0.48.0 is deployed. Code: `src/data/autoSkip.ts`, `commitPlan.ts`.
 
 ### Tick extras: where they are kept (v0.48.0-beta.1)
 - `markedAt`, `backDated`, `skipped` (+ `extraAt`, when they last changed) are saved on this device with each mark.

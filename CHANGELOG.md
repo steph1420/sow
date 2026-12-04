@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.48.0-beta.2 — 2026-12-04 (Asia/Calcutta) · Beta (separate site)
+
+Steve t214u/t215u ("build now"). Stable /sow/ untouched (v0.47.2). Rollback: set `BETA_REF` in steph1420/sow-beta back to `v0.48.0-beta.1`. Backup: `/workspace/backups/sow-pre-v0.48.0-beta.2-20261204-1349.tgz`. **Code.js change: NO**; no bridge change either (`Code.v0.48.0.js` is unchanged and still not deployed).
+- **Auto-skip (F-SK-02):** when a child is ticked (Set) on a date, that child's EARLIER dates in the class's date list that are still unticked, not Submitted by hand and not already skipped are skipped. Ticked, already-skipped and later dates are untouched; other children are untouched; unticking never un-skips. Routes: normal tap (and keyboard), hold-to-mark-on-time, tick in the child history sheet. Swipe, Tick all and Copy do not auto-skip. A date whose day is not over yet (IST) is never auto-skipped.
+- **One toast:** "Marked · N earlier skipped" (hold: "On time · N earlier skipped") with Undo. The toast's Undo removes just the auto-skips (the tick stays). The main Undo button / Ctrl+Z reverts the tick and its auto-skips together (one undo step; Redo re-applies both). Nothing skipped → the normal behaviour as before.
+- **Submitted mode:** same as Skip today — a Submitted-only tick (Set stays off) never auto-skips, and an earlier date that has a hand-ticked Submitted is not skipped. Only a Set tick triggers it (also when made while in Submitted mode via the sheet).
+- **Storage:** the existing per-child `skipped` flag; device-only with bridge 0.46.2 exactly as in beta.1 (nothing new is pushed). Code: `src/data/autoSkip.ts`, `src/data/commitPlan.ts`; undo labels in `src/lib/undoLabel.ts`.
+- Tests: `src/data/autoSkip.test.ts`, `src/data/commitPlan.test.ts`, `src/lib/undoLabel.v048.test.ts`.
+
 ## 0.48.0-beta.1 — 2026-12-03 (Asia/Calcutta) · Beta (separate site)
 
 Steve t211u (Option B, per-child skip, hold to back-date) and t213u ("Do it."). Stable /sow/ untouched (v0.47.2). Rollback: set `BETA_REF` in steph1420/sow-beta back to `v0.47.1`. Backup: `/workspace/backups/sow-pre-v0.48.0-beta.1-20261203-1636.tgz`. **Code.js change: NO** (live bridge stays 0.46.2). New bridge file `apps-script/Code.v0.48.0.js` — not deployed; Steve deploys.

@@ -19,8 +19,9 @@ import { usePrefs } from '../../prefs/PrefsContext'
 import { TIMINGS } from '../../config'
 import { cancelGrace, startGrace, type GraceMap } from '../pendingGrace'
 import { fieldValue, isDerivedTap, paintField, submittedSource, toggleField } from '../../data/submitted'
-import { applyTickChange, isSkipped, metaOf } from '../../data/tickMeta'
+import { isSkipped, metaOf } from '../../data/tickMeta'
 import { isLate, isPastDue } from '../../data/late'
+import { planCommit, type Change, type CommitOpts } from '../../data/commitPlan'
 
 function getMark(marks: MarksMap, roll: number, date: string) {
   return marks[markKey(roll, date)] ?? { set: false, submitted: false }
@@ -31,7 +32,6 @@ function fieldOf(m: { set: boolean; submitted: boolean; subOff?: boolean }, mode
 }
 /** v0.48.0-beta.1 F-SK-01: a skipped child counts as done for that date (not pending). */
 const doneOf = (m: ReturnType<typeof getMark>, mode: MarkMode) => fieldOf(m, mode) || isSkipped(m)
-type CommitOpts = { backDate?: boolean; skip?: boolean }
 
 function classLabelOf(key: ClassKey): string {
   return prettyClassLabel(key)
@@ -93,18 +93,12 @@ export function useChecklistModel() {
     [setMarks],
   )
 
+  // F-SK-02: every date this class has (sheet sessions + the two on screen)
+  const classDates = useMemo(() => [...sessionDatesFor(classKey).keys(), ...dates.map((d) => d.date)], [sessionDatesFor, classKey, dates])
   const commitMarks = useCallback(
-    (changes: { roll: number; date: string; set: boolean; submitted: boolean; subOff?: boolean }[], opts: CommitOpts = {}) => {
-      if (!changes.length) return
-      const now = new Date().toISOString()
-      const before: MarkSnap[] = []
-      const after: MarkSnap[] = []
-      for (const c of changes) {
-        const cur = getMark(marks, c.roll, c.date)
-        before.push({ roll: c.roll, date: c.date, set: cur.set, submitted: cur.submitted, subOff: !!cur.subOff, ...metaOf(cur) })
-        // v0.48.0-beta.1 F-LT-01/F-LT-02/F-SK-01: marked time, back-date and skip ride along with every change
-        after.push({ roll: c.roll, date: c.date, ...applyTickChange(cur, c, { now, ...opts }) })
-      }
+    (changes: Change[], opts: CommitOpts = {}): string[] => {
+      if (!changes.length) return []
+      const { before, after, autoSkipped } = planCommit((roll, date) => getMark(marks, roll, date), changes, opts, classDates, Date.now())
       setMarks((prev) => {
         const next = { ...prev }
         for (const a of after) {
@@ -115,36 +109,37 @@ export function useChecklistModel() {
       })
       pushUndo(classKey, { undo: before, redo: after })
       setUndoTick((t) => t + 1)
+      return autoSkipped
     },
-    [classKey, marks, setMarks],
+    [classKey, marks, setMarks, classDates],
   )
 
   const toggleCell = useCallback(
     (roll: number, date: string, opts: { backDate?: boolean } = {}) => {
       const cur = getMark(marks, roll, date)
       const next = toggleField(cur, mode)
-      commitMarks([{ roll, date, ...next }], opts)
-      return isDerivedTap(cur, mode) // t16u: caller shows the warning toast with Undo
+      const skipped = commitMarks([{ roll, date, ...next }], { ...opts, autoSkip: true })
+      // t16u: caller shows the warning toast with Undo · F-SK-02: dates auto-skipped by this tick
+      return { derived: isDerivedTap(cur, mode), skipped }
     },
     [marks, mode, commitMarks],
   )
 
   /** v0.48.0-beta.1 F-CH-01: child sheet tick — sets Set (any mode); a past date's tick counts on time (back-date). */
   const setSetCell = useCallback(
-    (roll: number, date: string, value: boolean) => {
+    (roll: number, date: string, value: boolean): string[] => {
       const cur = getMark(marks, roll, date)
-      commitMarks([{ roll, date, ...paintField(cur, 'set', value) }], { backDate: value && isPastDue(date, Date.now()) })
+      return commitMarks([{ roll, date, ...paintField(cur, 'set', value) }], { backDate: value && isPastDue(date, Date.now()), autoSkip: value })
     },
     [marks, commitMarks],
   )
 
-  /** v0.48.0-beta.1 F-LT-02: hold on a past date's tick box → Set ticked and counted on time. False = nothing to do. */
+  /** v0.48.0-beta.1 F-LT-02: hold on a past date's tick box → Set ticked and counted on time. null = nothing to do; else the dates auto-skipped (F-SK-02). */
   const backDateCell = useCallback(
-    (roll: number, date: string): boolean => {
+    (roll: number, date: string): string[] | null => {
       const cur = getMark(marks, roll, date)
-      if (cur.set && cur.backDated) return false
-      commitMarks([{ roll, date, set: true, submitted: cur.submitted, subOff: !!cur.subOff }], { backDate: true })
-      return true
+      if (cur.set && cur.backDated) return null
+      return commitMarks([{ roll, date, set: true, submitted: cur.submitted, subOff: !!cur.subOff }], { backDate: true, autoSkip: true })
     },
     [marks, commitMarks],
   )
@@ -177,6 +172,14 @@ export function useChecklistModel() {
     const { marks: mk, commitMarks: commit } = latest.current
     const cur = getMark(mk, roll, date)
     if (cur.set && cur.subOff) commit([{ roll, date, set: cur.set, submitted: cur.submitted, subOff: false }])
+  }, [])
+  /** F-SK-02: the toast's Undo — remove the auto-skips only (the tick stays). One undo step; skips already removed are left alone. */
+  const unskipDates = useCallback((roll: number, dts: string[]) => {
+    const { marks: mk, commitMarks: commit } = latest.current
+    const still = dts.filter((d) => isSkipped(getMark(mk, roll, d)))
+    if (!still.length) return
+    // one commit per date would make several undo steps; skip flag clear is applied for all in one entry
+    commit(still.map((date) => ({ roll, date, set: false, submitted: false, subOff: false })), { skip: false })
   }, [])
   /** v0.46.0-beta.3 (t16u Q1 option A): derived (auto) Submitted is drawn faded. */
   const isDerived = useCallback(
@@ -370,6 +373,7 @@ export function useChecklistModel() {
     isSkippedCell,
     pastDue,
     restoreDerived,
+    unskipDates,
     isDerived,
     setCellsValue,
     paintCells,
