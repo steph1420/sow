@@ -1,3 +1,5 @@
+import { usePrefs } from '../prefs/PrefsContext'
+import { toastMsFor } from '../config'
 import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { DateSlot } from '../checklist/types'
 import type { ClassKey } from '../data/types'
@@ -28,10 +30,13 @@ export function ShareProvider({ children, onManage }: Props) {
   const [toastMsg, setToastMsg] = useState<{ msg: string; action?: ToastAction; n: number } | null>(null)
   const timer = useRef<number | null>(null)
 
+  // v0.48.0 (t216u) F-TO-01: every toast follows Settings › Toast duration (read at show time, so a change applies at once).
+  const { prefs } = usePrefs()
+  const durRef = useRef(prefs['toast.durationMs']); durRef.current = prefs['toast.durationMs']
   const toast = useCallback((msg: string, opts?: { action?: ToastAction; ms?: number }) => {
     setToastMsg((p) => ({ msg, action: opts?.action, n: (p?.n ?? 0) + 1 }))
     if (timer.current) window.clearTimeout(timer.current)
-    timer.current = window.setTimeout(() => setToastMsg(null), opts?.ms ?? (opts?.action ? 4000 : 1800))
+    timer.current = window.setTimeout(() => setToastMsg(null), opts?.ms ?? toastMsFor(durRef.current, !!opts?.action))
   }, [])
   const dismiss = useCallback(() => { if (timer.current) window.clearTimeout(timer.current); setToastMsg(null) }, [])
 

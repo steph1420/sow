@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.48.0 — 2026-12-04 (Asia/Calcutta) · Stable (/sow/) + Beta
+
+Steve t216u ("implement to live"). Full notes, bridge deploy steps and rollback: **`docs/RELEASE_v0.48.0.md`**. Brings beta.1 + beta.2 to Stable, plus:
+- **Auto-skip on every tick route (F-SK-02):** swipe, Select › Mark, Tick all and Copy now auto-skip too (Set mode only, same rule). One toast per action with the total across children ("Ticked all · N earlier skipped"); its Undo removes all those skips; the main Undo reverts ticks + skips in one step.
+- **Skip audit on load (F-SK-03):** after load / sync pull / restore, each child's earlier open past dates before their latest Set tick are skipped; idempotent; normal debounced save; one quiet "N earlier skipped" toast. Sheet data only (never demo).
+- **Toast duration (F-TO-01):** Settings › Classroom › Toast duration — Short 2.5 s · Medium 4 s (default = old timing) · Long 7 s for toasts with Undo; plain toasts scale (1.8 s at Medium). Device-only pref `toast.durationMs`.
+- **Baked LIVE defaults (F-CF-01):** optional repo secrets `SOW_BRIDGE_TOKEN` / `SOW_SHEET_URL` → Stable build defaults; Settings overrides, clearing falls back; never on Beta. Not set at release time (nothing baked).
+- **Bridge 0.48.0 (file, not deployed):** adds Ticks columns K–N itself if the tab is narrower; tests added. `Code.js` stays 0.46.2.
+- Rollback: revert to tag `stable-v0.47.2-live-backup` (`feb87a3`, bundle `index-C0OEjAP4.js`) — see the release doc. Backup: `/workspace/backups/sow-stable-v0.47.2-live-20261204-2246.tgz`.
+- Fits ARCHITECTURE: pure rules in `src/data` (`commitPlan.ts`, `skipAudit.ts`), one mount-only component in the shell (`SkipAudit.tsx`), config in `src/config` (`TOAST*`, `baked.ts`), no new stores or sync paths.
+- Tests: `src/data/commitPlan.test.ts` (bulk), `src/data/skipAudit.test.ts`, `src/config/baked.test.ts`, `src/lib/undoLabel.v048.test.ts` (bulk labels), `apps-script/test/v048.test.ts` (column guard).
+
 ## 0.48.0-beta.2 — 2026-12-04 (Asia/Calcutta) · Beta (separate site)
 
 Steve t214u/t215u ("build now"). Stable /sow/ untouched (v0.47.2). Rollback: set `BETA_REF` in steph1420/sow-beta back to `v0.48.0-beta.1`. Backup: `/workspace/backups/sow-pre-v0.48.0-beta.2-20261204-1349.tgz`. **Code.js change: NO**; no bridge change either (`Code.v0.48.0.js` is unchanged and still not deployed).

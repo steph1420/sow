@@ -4,7 +4,8 @@ import { InstallSection } from '../pwa/InstallUI'
 import './more.css'
 import { BackupsSection } from '../backup/Backups'
 import { usePrefs } from '../prefs/PrefsContext'
-import { BACKDATE_HOLD_OPTIONS } from '../config'
+import { BACKDATE_HOLD_OPTIONS, TOAST_DURATION_OPTIONS } from '../config'
+import { ChoiceRow } from './ChoiceRow'
 
 type Props = {
   onBack: () => void
@@ -108,19 +109,11 @@ export function SettingsPage({
           <span className="chev">›</span>
         </button>
         {/* v0.48.0-beta.1 (t213u) F-LT-02: how long a press on a past date's tick box takes to mark it on time. */}
-        <label className="more-row g-row-like hold-on-time">
-          <span className="g-ico blue" aria-hidden>
-            ◔
-          </span>
-          <span className="g-body">
-            <span className="g-title">Hold to mark on time</span>
-            <span className="g-sub">Press a past tick box · counts on time</span>
-          </span>
-          <span className="meta">{(BACKDATE_HOLD_OPTIONS.find((o) => o.value === hold) ?? BACKDATE_HOLD_OPTIONS[1]!).label}</span>
-          <select className="select-overlay" aria-label="Hold to mark on time" value={String(hold)} onChange={(e) => setPref('gestures.backDateHoldMs', Number(e.target.value))}>
-            {BACKDATE_HOLD_OPTIONS.map((o) => <option key={o.value} value={String(o.value)}>{o.label} · {o.value} ms</option>)}
-          </select>
-        </label>
+        <ChoiceRow className="hold-on-time" icon="◔" tone="blue" title="Hold to mark on time" sub="Press a past tick box · counts on time"
+          value={hold} options={BACKDATE_HOLD_OPTIONS} fallback={BACKDATE_HOLD_OPTIONS[1]!} onChange={(v) => setPref('gestures.backDateHoldMs', v)} />
+        {/* v0.48.0 (t216u) F-TO-01: how long every toast stays. */}
+        <ChoiceRow className="toast-duration" icon="▭" tone="violet" title="Toast duration" sub="How long messages stay on screen"
+          value={prefs['toast.durationMs']} options={TOAST_DURATION_OPTIONS} fallback={TOAST_DURATION_OPTIONS[1]!} onChange={(v) => setPref('toast.durationMs', v)} />
       </div>
 
       {/* v0.45.0: Backups — automatic snapshots, Back up now, restore. */}

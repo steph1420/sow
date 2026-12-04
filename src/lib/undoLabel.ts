@@ -18,7 +18,9 @@ export function describeUndo(e: UndoEntry, kind: 'undo' | 'redo', c: UndoCtx): s
   if (skips.length && skips.length === pairs.length) {
     const a0 = pairs[0]!.after
     const dn = [...new Set(pairs.map((p) => p.after.date))].sort().map(c.dayNum).join(' + ')
-    return `${verb} ${pairs.every((p) => p.after.skipped) ? 'skip' : 'unskip'} ${pairs.length} dates · ${c.name(a0.roll)} · ${dn}`
+    const sk = pairs.every((p) => p.after.skipped) ? 'skip' : 'unskip'
+    const nr = new Set(pairs.map((p) => p.after.roll)).size // v0.48.0 (t216u): bulk Undo of skips spans children
+    return nr > 1 ? `${verb} ${sk} ${pairs.length} dates · ${nr} pupils` : `${verb} ${sk} ${pairs.length} dates · ${c.name(a0.roll)} · ${dn}`
   }
   let extra = ''
   if (skips.length) { extra = ` · ${skips.length} auto-skip${skips.length === 1 ? '' : 's'}`; pairs = pairs.filter((p) => !skipOnly(p)) }
@@ -29,7 +31,7 @@ export function describeUndo(e: UndoEntry, kind: 'undo' | 'redo', c: UndoCtx): s
   const dates = [...new Set(pairs.map((p) => p.after.date))].sort()
   const dn = dates.map(c.dayNum).join(' + ')
   if (rolls.length === 1) return `${verb} ${what} · ${c.name(rolls[0]!)} · ${dn}${extra}`
-  if (dates.length === 1 && rolls.length >= c.rosterSize && field === 'set') return `${verb} ${what} all · ${dn} · ${rolls.length} pupils`
+  if (dates.length === 1 && rolls.length >= c.rosterSize && field === 'set') return `${verb} ${what} all · ${dn} · ${rolls.length} pupils${extra}`
   const n = pairs.length
-  return `${verb} ${n} ${what === 'tick' ? 'ticks' : what === 'untick' ? 'unticks' : what} · ${dn}`
+  return `${verb} ${n} ${what === 'tick' ? 'ticks' : what === 'untick' ? 'unticks' : what} · ${dn}${extra}`
 }

@@ -38,7 +38,11 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci
+      # v0.48.0 (t216u) F-CF-01: optional baked LIVE defaults (src/config/baked.ts). Repo secrets; unset = nothing baked.
       - run: npm run build
+        env:
+          VITE_SOW_BRIDGE_TOKEN: ${{ secrets.SOW_BRIDGE_TOKEN }}
+          VITE_SOW_SHEET_URL: ${{ secrets.SOW_SHEET_URL }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

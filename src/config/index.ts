@@ -52,3 +52,17 @@ export const BACKDATE_HOLD_OPTIONS: Opt[] = [
 /** Only the three offered values are kept; anything else falls back to Medium. */
 export const clampBackDateHoldMs = (v: unknown): number =>
   BACKDATE_HOLD_OPTIONS.some((o) => o.value === v) ? (v as number) : TIMINGS.backDateHoldMs
+
+/** v0.48.0 (t216u) F-TO-01: Settings › Toast duration — every toast app-wide. The value is how long a toast with an
+ *  action (Undo) stays; a plain toast stays the same share of it as before (1.8 s of 4 s). Medium = the old fixed timings. */
+export const TOAST = { actionMs: 4000, plainMs: 1800 } as const
+export const TOAST_DURATION_OPTIONS: Opt[] = [
+  { value: 2500, label: 'Short' },
+  { value: TOAST.actionMs, label: 'Medium' },
+  { value: 7000, label: 'Long' },
+]
+export const clampToastMs = (v: unknown): number =>
+  TOAST_DURATION_OPTIONS.some((o) => o.value === v) ? (v as number) : TOAST.actionMs
+/** Display time for one toast under the chosen setting. */
+export const toastMsFor = (settingMs: number, hasAction: boolean): number =>
+  hasAction ? settingMs : Math.round((settingMs * TOAST.plainMs) / TOAST.actionMs)

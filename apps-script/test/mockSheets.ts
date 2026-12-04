@@ -44,6 +44,7 @@ export class MockSheet {
   cells = new Map<string, Cell>()
   hidden: number[] = []
   maxRows = 1000
+  maxCols = 26 // a new Google sheet has A–Z
   constructor(public name: string) {}
   cell(r: number, c: number): Cell { return this.cells.get(`${r},${c}`) ?? { v: '', f: '' } }
   put(r: number, c: number, cell: Cell) {
@@ -57,13 +58,15 @@ export class MockSheet {
   getLastColumn() { let m = 0; for (const k of this.cells.keys()) m = Math.max(m, Number(k.split(',')[1])); return m }
   getMaxRows() { return this.maxRows }
   insertRowsAfter(_after: number, n: number) { this.maxRows += n; return this }
+  getMaxColumns() { return this.maxCols }
+  insertColumnsAfter(_after: number, n: number) { this.maxCols += n; return this }
   getRange(a: number | string, b?: number, nr = 1, nc = 1) {
     if (typeof a === 'string') {
       const m = a.match(/^([A-Z]+)(\d+)/)!
       const col = m[1]!.split('').reduce((s, ch) => s * 26 + ch.charCodeAt(0) - 64, 0)
       return new MockRange(this, Number(m[2]), col, 1, 1)
     }
-    if (a + nr - 1 > this.maxRows) throw new Error('The coordinates of the range are outside the dimensions of the sheet.')
+    if (a + nr - 1 > this.maxRows || b! + nc - 1 > this.maxCols) throw new Error('The coordinates of the range are outside the dimensions of the sheet.')
     return new MockRange(this, a, b!, nr, nc)
   }
   getDataRange() { return new MockRange(this, 1, 1, Math.max(1, this.getLastRow()), Math.max(1, this.getLastColumn())) }

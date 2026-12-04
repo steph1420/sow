@@ -16,6 +16,7 @@ import { InstallNudge } from '../pwa/InstallUI'
 import { loadPrefSyncState, runPrefsSync } from '../sync/prefsRunner'
 import { SharingPage } from '../more/SharingPage'
 import { ShareProvider } from '../share/ShareContext'
+import { SkipAudit } from './SkipAudit'
 import { SubjectsPage } from '../more/SubjectsPage'
 import { SyncPage } from '../more/SyncPage'
 import { ShortcutsSheet } from './ShortcutsSheet'
@@ -71,6 +72,7 @@ export function AppShell() {
   const [helpOpen, setHelpOpen] = useState(false)
   const wrap = (node: ReactNode) => (
     <ShareProvider onManage={openSharing}>
+      <SkipAudit />
       {node}
       {helpOpen ? <ShortcutsSheet onClose={() => setHelpOpen(false)} /> : null}
       <InstallNudge />

@@ -23,6 +23,7 @@ import { RestoreSheet } from '../backup/Backups'
 import { dateSlotFromIso } from '../demo/workspaceData'
 import { SelectBar } from './chrome/SelectBar'
 import type { AzLetter } from './gestures/azLayout'
+import type { SkipCell } from '../data/commitPlan'
 import {
   extendTarget,
   rollAtY,
@@ -364,7 +365,7 @@ export function ChecklistPage(_props: Props) {
       // v0.46.0 (t5u): going back to the start cancels; otherwise tick exactly the highlighted boxes, one undo step
       if (!st.session || isCancelled(path, e.clientX - st.startX, st.dir ?? 1)) { if (st.session) haptic('light'); return }
       const cells = path.map((c) => ({ roll: c.roll, date: m.visibleDates[c.col]?.date })).filter((c): c is { roll: number; date: string } => !!c.date)
-      m.setCellsValue(cells, st.session.paintValue)
+      bulkToast('Marked', m.setCellsValue(cells, st.session.paintValue))
       haptic('medium')
       return
     }
@@ -467,7 +468,7 @@ export function ChecklistPage(_props: Props) {
     const targets = selectedRolls.flatMap((roll) =>
       m.visibleDates.map((d) => ({ roll, date: d.date })),
     )
-    m.setCellsValue(targets, true)
+    bulkToast('Marked', m.setCellsValue(targets, true))
     haptic('medium')
   }
   const onSelectClear = () => {
@@ -480,17 +481,17 @@ export function ChecklistPage(_props: Props) {
   }
 
   const copyDate = (from: 0 | 1, to: 0 | 1) => {
-    m.copyField(m.dates[from]!.date, m.dates[to]!.date)
+    bulkToast('Copied', m.copyField(m.dates[from]!.date, m.dates[to]!.date))
     haptic('medium')
     setCopyOpen(false)
     setToolsOpen(false)
   }
 
   const tickAll = (date: string, value: boolean) => {
-    m.setCellsValue(
+    bulkToast('Ticked all', m.setCellsValue(
       m.filteredRoster.map((r) => ({ roll: r.roll, date })),
       value,
-    )
+    ))
     haptic('success')
   }
 
@@ -540,6 +541,11 @@ export function ChecklistPage(_props: Props) {
   const tickToast = (lead: string, roll: number, skipped: string[], normalUndo?: () => void) => {
     if (!skipped.length) { toast(lead, normalUndo ? { action: { label: 'Undo', run: normalUndo } } : undefined); return }
     toast(`${lead} · ${skipped.length} earlier skipped`, { action: { label: 'Undo', run: () => m.unskipDates(roll, skipped) } })
+  }
+  // v0.48.0 (t216u) F-SK-02: swipe / select / Tick all / Copy — ONE toast for the whole action, total skips across all children;
+  // Undo removes all of them (the ticks stay). Nothing skipped → no toast, as before.
+  const bulkToast = (lead: string, cells: SkipCell[]) => {
+    if (cells.length) toast(`${lead} · ${cells.length} earlier skipped`, { action: { label: 'Undo', run: () => m.unskipCells(cells) } })
   }
   // v0.41.0 (t101u): Undo / Redo name what they did in a toast with the opposite action.
   const doUndo = (kind: 'undo' | 'redo') => {
@@ -609,7 +615,7 @@ export function ChecklistPage(_props: Props) {
       e.preventDefault()
       if (e.shiftKey) {
         const value = !m.visibleDates.every((d) => m.isOn(roll, d.date))
-        m.setCellsValue(m.visibleDates.map((d) => ({ roll, date: d.date })), value)
+        bulkToast('Marked', m.setCellsValue(m.visibleDates.map((d) => ({ roll, date: d.date })), value))
         setLive(`${name}: ${value ? 'ticked' : 'unticked'} ${m.visibleDates.length === 2 ? 'both dates' : ''}`)
       } else {
         const was = m.isOn(roll, date)

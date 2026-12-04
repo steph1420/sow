@@ -60,6 +60,8 @@ type WorkspaceValue = {
   lastSyncAt?: string
   /** Reload marks/rosters from IDB (after sync pull). */
   reloadFromIdb: () => Promise<void>
+  /** v0.48.0 (t216u) F-SK-03: +1 after every load from IDB (first load, after a sync pull, after a restore). */
+  loadTick: number
   /** v0.38.0: mark a pupil Left / Active (IDB rosterMeta → pushed by Sync). */
   setPupilLeft: (k: ClassKey, roll: number, left: boolean) => void
   /** v0.40.0 (t83u): edit a session topic locally (synced to the Sessions tab on next Sync). */
@@ -88,6 +90,7 @@ const WorkspaceContext = createContext<WorkspaceValue | null>(null)
 
 export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false)
+  const [loadTick, setLoadTick] = useState(0)
   const [activeClassKey, setActiveClassKey] = useState<ClassKey>(
     () => (typeof window !== 'undefined' ? parseRoute(window.location.hash).classKey : undefined) ?? 'KGA_Eng_CW',
   )
@@ -119,10 +122,12 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     setPulledSessions((await listSessions()).filter((s) => s.sessionId.endsWith('|current')))
     if (loaded.hasStudents) {
       setRosters(loaded.rosters)
+      marksRef.current = loaded.marksByClass // newest marks for setMarksForClass before the ref effect runs (F-SK-03 audit)
       setMarksByClass(loaded.marksByClass)
     } else {
       setRosters({ ...ROSTERS })
     }
+    setLoadTick((n) => n + 1)
   }, [])
 
   useEffect(() => {
@@ -412,9 +417,10 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       restoreSession,
       rosterFor,
       reloadFromIdb,
+      loadTick,
       setPupilLeft,
     }),
-    [setPupilLeft, classKeys, sheetTabs, lastSyncAt, ready, activeClassKey, marksByClass, setMarksForClass, sessions, historySessions, pulledSessions, datesFor, setTopic, pickDate, pickedFor, pastView, openPast, closePast, sessionDatesFor, addSession, moveSession, deleteSession, restoreSession, rosterFor, reloadFromIdb],
+    [setPupilLeft, classKeys, sheetTabs, lastSyncAt, ready, activeClassKey, marksByClass, setMarksForClass, sessions, historySessions, pulledSessions, datesFor, setTopic, pickDate, pickedFor, pastView, openPast, closePast, sessionDatesFor, addSession, moveSession, deleteSession, restoreSession, rosterFor, reloadFromIdb, loadTick],
   )
 
   return <WorkspaceContext.Provider value={value}>{children}</WorkspaceContext.Provider>

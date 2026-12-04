@@ -2,7 +2,7 @@
 
 This sheet is the single reference for what the old Stable SoW app does. It lists every user-facing feature, its rules, the data it touches, and how the parts depend on each other. There are no mockups.
 
-**App:** SoW Stable **v0.47.2**, served at the GitHub Pages site for this repo. Steve’s daily app. About shows “v0.47.2 Stable”.
+**App:** SoW Stable **v0.48.0**, served at the GitHub Pages site for this repo. Steve’s daily app. About shows “v0.48.0 Stable”. What changed since v0.47.2 and how to roll back: `docs/RELEASE_v0.48.0.md`.
 
 A separate, older developer note (`docs/FEATURE_REFERENCE.md`) was written at v0.46.0-beta.1 and is out of date. This sheet is the features-only reference for v0.47.2.
 
@@ -10,7 +10,7 @@ Status tags:
 - **LIVE on Stable v0.47.2** — in the app now (the “since” note is when it first landed).
 - **Deferred** — agreed, parked.
 - **Locked not built** — agreed, not in this app.
-- **Beta v0.48.0-beta.2** — on the Beta site only (not on Stable /sow/); F-LT-01, F-LT-02, F-CH-01, F-SK-01, F-SK-02 below.
+- **Stable v0.48.0** — new on Stable in v0.48.0 (2026-12-04): F-CH-01, F-LT-01, F-LT-02, F-SK-01, F-SK-02, F-SK-03, F-TO-01, F-CF-01 below (first tried on Beta v0.48.0-beta.1/.2).
 
 House rules:
 - Fake / demo names only in examples. Tokens, sheet IDs and admission numbers are never written in this sheet.
@@ -128,30 +128,42 @@ House rules:
 
 
 ### F-CH-01 Child history sheet (tap a name)
-- **Status:** Beta v0.48.0-beta.1 (Steve t211u Option B, t213u). Not on Stable.
+- **Status:** Stable v0.48.0 (Steve t211u Option B, t213u; Beta since v0.48.0-beta.1).
 - **How to use it:** A short tap on a child's name opens a bottom sheet with that child's dates, newest first: date, topic, tick. Long-press on the name is still Select (800 ms); a swipe from the name still ticks.
 - **Rules:** No clock times are shown. An amber notch marks a late tick (F-LT-01). Ticking a row here counts on time (a back-date, F-LT-02). Past unticked rows show a Skip chip (F-SK-01); tapping SKIPPED un-skips. Code: `src/checklist/chrome/ChildHistorySheet.tsx`, `childHistory.ts`.
 
 ### F-LT-01 Late ticks (amber notch)
-- **Status:** Beta v0.48.0-beta.1.
+- **Status:** Stable v0.48.0 (Beta since v0.48.0-beta.1).
 - **Rules:** A Set tick is late when it was marked at or after midnight IST at the end of the date's scheduled day. Each tick keeps the time it was turned on (`markedAt`, never shown). A tick with no known marked time (older ticks, ticks from the sheet or another phone before bridge 0.48) is never guessed late. A back-dated tick is never late. Code: `src/data/late.ts`, `src/data/tickMeta.ts`.
 
 ### F-LT-02 Mark on time (back-date)
-- **Status:** Beta v0.48.0-beta.1.
+- **Status:** Stable v0.48.0 (Beta since v0.48.0-beta.1).
 - **How to use it:** In Set mode, press and hold a past date's tick box: a ring grows, then the box ticks as on time and a "Marked on time" toast offers Undo. Moving more than 10 px cancels (swipe-to-tick takes over); lifting early is a normal tap (late if the date is past). Ignored on today and future dates.
 - **Settings:** Settings › Classroom › Hold to mark on time: Short 160 ms · Medium 300 ms (default) · Long 480 ms. This device only (not synced).
 
 ### F-SK-01 Skip one child for one date
-- **Status:** Beta v0.48.0-beta.1.
+- **Status:** Stable v0.48.0 (Beta since v0.48.0-beta.1).
 - **How to use it:** In the child history sheet, Skip on a past unticked row. Immediate, no confirm, no reason; the row greys and shows SKIPPED; the toast has Undo.
 - **Rules:** For that date only, the child is not pending, not in Pending only, not in Share lists, and not counted in Quick overview or Overview progress. Ticking the child again clears the skip. In the grid a skipped box shows a dashed dash.
 
 ### F-SK-02 Auto-skip earlier dates when a child is ticked
-- **Status:** Beta v0.48.0-beta.2 (Steve t214u/t215u). Not on Stable.
-- **How it works:** Ticking (Set) a child on a date skips that child's earlier dates that are still unticked, not Submitted by hand, and not already skipped. Ticked, skipped and later dates, and other children, are untouched. Unticking does not un-skip. Works for a normal tap (and keyboard), hold-to-mark-on-time and a tick in the child sheet; swipe, Tick all and Copy do not auto-skip. A date whose day is not over (IST) is never auto-skipped.
-- **Toast:** "Marked · N earlier skipped" (hold: "On time · N earlier skipped") with Undo. Toast Undo removes only the auto-skips; the main Undo reverts the tick and its auto-skips together.
+- **Status:** Stable v0.48.0 (Steve t214u/t215u; every tick route t216u). Beta since v0.48.0-beta.2.
+- **How it works:** Ticking (Set) a child on a date skips that child's earlier dates that are still unticked, not Submitted by hand, and not already skipped. Ticked, skipped and later dates, and other children, are untouched. Unticking does not un-skip. Works for every way of ticking (v0.48.0, t216u): a normal tap (and keyboard), hold-to-mark-on-time, a tick in the child sheet, swipe, Select › Mark, Tick all and Copy. Only a tick that turns Set on (Set mode) skips; unticking or a Submitted-mode tick never does. A date whose day is not over (IST) is never auto-skipped.
+- **Toast:** "Marked · N earlier skipped" (hold: "On time · N earlier skipped") with Undo. Bulk routes show ONE toast for the whole action with the total across all children: swipe / Select "Marked · N earlier skipped", "Ticked all · N earlier skipped", "Copied · N earlier skipped". Toast Undo removes only the auto-skips (all children); the main Undo reverts the ticks and their auto-skips together (one step). Nothing skipped → no extra toast.
 - **Submitted mode:** a Submitted-only tick never auto-skips (same rule as Skip: a child with a hand-ticked Submitted cannot be skipped for that date).
 - **Data:** uses the F-SK-01 `skipped` flag; device-only until bridge 0.48.0 is deployed. Code: `src/data/autoSkip.ts`, `commitPlan.ts`.
+
+### F-SK-03 Skip audit on sheet load
+- **Status:** Stable v0.48.0 (Steve t216u).
+- **How it works:** after the data loads (app start, after a sync pull, after a restore) each child (not Left) in each class gets the same rule as F-SK-02 against their LATEST Set tick: earlier dates whose day is over, still unticked, not Submitted and not skipped are skipped. Idempotent (a second run finds nothing). Saved through the normal debounced save, one batch per class; no extra sync. If anything was skipped, one quiet toast "N earlier skipped" (no Undo, no dots). Code: `src/data/skipAudit.ts`, `src/shell/SkipAudit.tsx`.
+
+### F-TO-01 Toast duration
+- **Status:** Stable v0.48.0 (Steve t216u).
+- **Settings:** Settings › Classroom › Toast duration: Short · Medium (default) · Long — a toast with Undo stays 2.5 s / 4 s / 7 s; a plain toast the same share (≈1.1 s / 1.8 s / 3.2 s). Medium = the old fixed timings. Every toast in the app follows it. This device only (not synced), like Hold to mark on time. Code: `TOAST`, `TOAST_DURATION_OPTIONS` in `src/config`, `src/share/ShareContext.tsx`, `src/more/ChoiceRow.tsx`.
+
+### F-CF-01 Baked LIVE connection defaults
+- **Status:** Stable v0.48.0 (Steve t216u).
+- **How it works:** the Stable build can carry the LIVE bridge token and sheet link (repo secrets `SOW_BRIDGE_TOKEN`, `SOW_SHEET_URL`, read by the Pages workflow); the bridge address was already built in. A value typed in Settings › Sync overrides; clearing the field falls back to the built-in value. The Beta site / Beta channel never uses them. Unset secrets = nothing built in (as before). A built-in token is readable in the public bundle (Steve accepted, t216u). Code: `src/config/baked.ts`, `src/data/api.ts`.
 
 ### Tick extras: where they are kept (v0.48.0-beta.1)
 - `markedAt`, `backDated`, `skipped` (+ `extraAt`, when they last changed) are saved on this device with each mark.

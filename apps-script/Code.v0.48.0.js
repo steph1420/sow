@@ -84,9 +84,15 @@ function write_(ss, name, n, rows) {
 var SUB_COL = 10
 /** v0.48.0: row elements 9–12 = Ticks K skipped · L markedAt · M backDated · N extraAt (blank = no extras). */
 var EXT_COL = 11, EXT_N = 4, EXT_H = ['skipped', 'markedAt', 'backDated', 'extraAt']
+/** v0.48.0 (t216u): a Ticks tab trimmed to fewer than N columns gets empty columns added at the END (existing data untouched). */
+function ensureCols_(s) {
+  var need = EXT_COL + EXT_N - 1, have = s.getMaxColumns()
+  if (have < need) s.insertColumnsAfter(have, need - have)
+}
 function ticksRead_(ss) {
   var s = sheet_(ss, T.ticks), last = s.getLastRow()
   if (last < 2) return []
+  ensureCols_(s)
   return s.getRange(2, 1, last - 1, EXT_COL + EXT_N - 1).getValues().filter(function (r) { return r[0] !== '' && r[0] != null })
     .map(function (r) {
       var j = r[SUB_COL - 1]; var x = r.slice(0, 8); x.push(j === true ? true : j === false ? 'off' : false)
@@ -97,12 +103,13 @@ function ticksRead_(ss) {
     })
 }
 function extHeader_(s) {
+  ensureCols_(s)
   if (s.getRange(1, EXT_COL).getValue() === EXT_H[0]) return
   s.getRange(1, EXT_COL, 1, EXT_N).setValues([EXT_H]).setFontWeight('bold')
   s.getRange(2, EXT_COL + 1, s.getMaxRows() - 1, 1).setNumberFormat('@') // L markedAt as text
   s.getRange(2, EXT_COL + 3, s.getMaxRows() - 1, 1).setNumberFormat('@') // N extraAt as text
 }
-function hasExtHeader_(s) { return s.getRange(1, EXT_COL).getValue() === EXT_H[0] }
+function hasExtHeader_(s) { ensureCols_(s); return s.getRange(1, EXT_COL).getValue() === EXT_H[0] }
 function extAny_(r) { return !!r[12] }
 function extVals_(rows) { return rows.map(function (r) { return r[12] ? [r[9] === true, String(r[10] || ''), r[11] === true, String(r[12])] : ['', '', '', ''] }) }
 /** Valid extras on an op → { skip, markedAt, back, at } (stamps clock-shifted like updatedAt), else null. */

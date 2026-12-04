@@ -22,3 +22,19 @@ describe('v0.48.0-beta.2 auto-skip undo labels', () => {
     expect(describeUndo(e, 'redo', c)).toBe('Redid unskip 2 dates · Demo Asha · 26 + 30')
   })
 })
+
+describe('v0.48.0 bulk auto-skip undo labels (t216u)', () => {
+  const cell = (roll: number, d: string) => ({ roll, date: d, set: false, submitted: false })
+  it('Tick all with auto-skips keeps the skip count', () => {
+    const rolls = Array.from({ length: 10 }, (_, i) => i + 1)
+    const e = {
+      undo: [...rolls.map((r) => cell(r, '2026-12-02')), cell(1, '2026-11-30'), cell(2, '2026-11-30')],
+      redo: [...rolls.map((r) => ({ ...cell(r, '2026-12-02'), set: true })), { ...cell(1, '2026-11-30'), skipped: true }, { ...cell(2, '2026-11-30'), skipped: true }],
+    }
+    expect(describeUndo(e, 'undo', c)).toBe('Undid tick all · 02 · 10 pupils · 2 auto-skips')
+  })
+  it('the bulk toast Undo (skips of several children) counts pupils', () => {
+    const e = { undo: [{ ...cell(1, '2026-11-30'), skipped: true }, { ...cell(2, '2026-11-30'), skipped: true }], redo: [cell(1, '2026-11-30'), cell(2, '2026-11-30')] }
+    expect(describeUndo(e, 'undo', c)).toBe('Undid unskip 2 dates · 2 pupils')
+  })
+})

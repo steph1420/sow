@@ -21,7 +21,7 @@ import { cancelGrace, startGrace, type GraceMap } from '../pendingGrace'
 import { fieldValue, isDerivedTap, paintField, submittedSource, toggleField } from '../../data/submitted'
 import { isSkipped, metaOf } from '../../data/tickMeta'
 import { isLate, isPastDue } from '../../data/late'
-import { planCommit, type Change, type CommitOpts } from '../../data/commitPlan'
+import { planCommit, type Change, type CommitOpts, type SkipCell } from '../../data/commitPlan'
 
 function getMark(marks: MarksMap, roll: number, date: string) {
   return marks[markKey(roll, date)] ?? { set: false, submitted: false }
@@ -96,7 +96,7 @@ export function useChecklistModel() {
   // F-SK-02: every date this class has (sheet sessions + the two on screen)
   const classDates = useMemo(() => [...sessionDatesFor(classKey).keys(), ...dates.map((d) => d.date)], [sessionDatesFor, classKey, dates])
   const commitMarks = useCallback(
-    (changes: Change[], opts: CommitOpts = {}): string[] => {
+    (changes: Change[], opts: CommitOpts = {}): SkipCell[] => {
       if (!changes.length) return []
       const { before, after, autoSkipped } = planCommit((roll, date) => getMark(marks, roll, date), changes, opts, classDates, Date.now())
       setMarks((prev) => {
@@ -118,7 +118,7 @@ export function useChecklistModel() {
     (roll: number, date: string, opts: { backDate?: boolean } = {}) => {
       const cur = getMark(marks, roll, date)
       const next = toggleField(cur, mode)
-      const skipped = commitMarks([{ roll, date, ...next }], { ...opts, autoSkip: true })
+      const skipped = commitMarks([{ roll, date, ...next }], { ...opts, autoSkip: true }).map((c) => c.date)
       // t16u: caller shows the warning toast with Undo · F-SK-02: dates auto-skipped by this tick
       return { derived: isDerivedTap(cur, mode), skipped }
     },
@@ -129,7 +129,7 @@ export function useChecklistModel() {
   const setSetCell = useCallback(
     (roll: number, date: string, value: boolean): string[] => {
       const cur = getMark(marks, roll, date)
-      return commitMarks([{ roll, date, ...paintField(cur, 'set', value) }], { backDate: value && isPastDue(date, Date.now()), autoSkip: value })
+      return commitMarks([{ roll, date, ...paintField(cur, 'set', value) }], { backDate: value && isPastDue(date, Date.now()), autoSkip: value }).map((c) => c.date)
     },
     [marks, commitMarks],
   )
@@ -139,7 +139,7 @@ export function useChecklistModel() {
     (roll: number, date: string): string[] | null => {
       const cur = getMark(marks, roll, date)
       if (cur.set && cur.backDated) return null
-      return commitMarks([{ roll, date, set: true, submitted: cur.submitted, subOff: !!cur.subOff }], { backDate: true, autoSkip: true })
+      return commitMarks([{ roll, date, set: true, submitted: cur.submitted, subOff: !!cur.subOff }], { backDate: true, autoSkip: true }).map((c) => c.date)
     },
     [marks, commitMarks],
   )
@@ -174,42 +174,44 @@ export function useChecklistModel() {
     if (cur.set && cur.subOff) commit([{ roll, date, set: cur.set, submitted: cur.submitted, subOff: false }])
   }, [])
   /** F-SK-02: the toast's Undo — remove the auto-skips only (the tick stays). One undo step; skips already removed are left alone. */
-  const unskipDates = useCallback((roll: number, dts: string[]) => {
+  const unskipCells = useCallback((cells: SkipCell[]) => {
     const { marks: mk, commitMarks: commit } = latest.current
-    const still = dts.filter((d) => isSkipped(getMark(mk, roll, d)))
+    // skips already removed, or dates ticked since, are left alone
+    const still = cells.filter((c) => { const m = getMark(mk, c.roll, c.date); return isSkipped(m) && !m.set && !m.submitted })
     if (!still.length) return
-    // one commit per date would make several undo steps; skip flag clear is applied for all in one entry
-    commit(still.map((date) => ({ roll, date, set: false, submitted: false, subOff: false })), { skip: false })
+    // one commit for all cells = one undo step
+    commit(still.map(({ roll, date }) => ({ roll, date, set: false, submitted: false, subOff: false })), { skip: false })
   }, [])
+  const unskipDates = useCallback((roll: number, dts: string[]) => unskipCells(dts.map((date) => ({ roll, date }))), [unskipCells])
   /** v0.46.0-beta.3 (t16u Q1 option A): derived (auto) Submitted is drawn faded. */
   const isDerived = useCallback(
     (roll: number, date: string) => mode === 'submitted' && submittedSource(getMark(marks, roll, date)) === 'derived',
     [marks, mode],
   )
 
+  // v0.48.0 (t216u) F-SK-02: bulk ticks (swipe, select, Tick all) auto-skip too — Set mode only; returns every skipped cell.
   const setCellsValue = useCallback(
-    (targets: { roll: number; date: string }[], value: boolean) => {
+    (targets: { roll: number; date: string }[], value: boolean): SkipCell[] => {
       const changes = targets.map(({ roll, date }) => {
         const cur = getMark(marks, roll, date)
         return { roll, date, ...paintField(cur, mode, value) }
       })
-      commitMarks(changes)
+      return commitMarks(changes, { autoSkip: value && mode === 'set' })
     },
     [marks, mode, commitMarks],
   )
 
   const paintCells = useCallback(
-    (rolls: number[], date: string, value: boolean) => {
+    (rolls: number[], date: string, value: boolean): SkipCell[] =>
       setCellsValue(
         rolls.map((roll) => ({ roll, date })),
         value,
-      )
-    },
+      ),
     [setCellsValue],
   )
 
   const copyField = useCallback(
-    (fromDate: string, toDate: string) => {
+    (fromDate: string, toDate: string): SkipCell[] => {
       const active = roster.filter((r) => !r.left)
       const changes = active.map((r) => {
         const src = getMark(marks, r.roll, fromDate)
@@ -222,7 +224,7 @@ export function useChecklistModel() {
             : { set: dst.set, submitted: src.submitted, subOff: dst.set ? !!src.subOff : false }),
         }
       })
-      commitMarks(changes)
+      return commitMarks(changes, { autoSkip: mode === 'set' })
     },
     [roster, marks, mode, commitMarks],
   )
@@ -374,6 +376,7 @@ export function useChecklistModel() {
     pastDue,
     restoreDerived,
     unskipDates,
+    unskipCells,
     isDerived,
     setCellsValue,
     paintCells,

@@ -115,4 +115,17 @@ describe('bridge 0.48.0', () => {
     expect(r.applied).toBe(1)
     expect(rowOf(ss, 'KGA_Eng_CW|2026-10-21|8').slice(10, 14)).toEqual(['', '', '', ''])
   })
+  // v0.48.0 (t216u): a live Ticks tab trimmed to A–J still works — K–N are added at the end, A–J untouched
+  it('Ticks tab with only 10 columns: pull works, a push with extras adds K–N without touching A–J', () => {
+    const { ss, post } = env(NEW)
+    const ticks = ss.getSheetByName('Ticks')! as any
+    const before = ticks.rows().map((r: unknown[]) => r.slice(0, 10).map(norm))
+    ticks.maxCols = 10
+    expect(post({ action: 'pull' }).ticks.length).toBeGreaterThan(0)
+    expect(ticks.getMaxColumns()).toBe(14)
+    expect(ticks.rows().map((r: unknown[]) => r.slice(0, 10).map(norm))).toEqual(before)
+    const r = post({ action: 'push', ticks: [tick('KGA_Eng_CW', '2026-10-21', 2, false, '1970-01-01T00:00:00.000Z', { sub: false, subOff: false, skip: true, markedAt: '', back: false, extraAt: '2026-10-23T04:00:00.000Z' })] })
+    expect(r.applied).toBe(1)
+    expect(rowOf(ss, 'KGA_Eng_CW|2026-10-21|2').slice(10, 14)).toEqual([true, '', false, '2026-10-23T04:00:00.000Z'])
+  })
 })

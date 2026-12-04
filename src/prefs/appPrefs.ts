@@ -8,7 +8,7 @@ import { flavorKey } from '../sync/channel'
 import { SWIPE_MIGRATION_KEY } from './swipeMigration'
 import { normalizeNameSwipe } from '../checklist/gestures/nameSwipe'
 import { normalizeSwipeStyle, type SwipeConfirmStyle } from '../checklist/gestures/swipeConfirm'
-import { clampBackDateHoldMs, clampGraceMs, clampSettleMs, clampThresholdPx, TIMINGS } from '../config'
+import { clampBackDateHoldMs, clampToastMs, TOAST, clampGraceMs, clampSettleMs, clampThresholdPx, TIMINGS } from '../config'
 import { migrateLegacyShare, SEED_TEMPLATES, type ShareTemplate } from '../share/shareTemplates'
 
 export type ThemeId = 'night' | 'day'
@@ -57,6 +57,8 @@ export type AppPrefs = {
   'pending.graceMs': number
   /** v0.48.0-beta.1 (t213u) F-LT-02: Settings › Hold to mark on time (ms): 160 / 300 (default) / 480. This device only. */
   'gestures.backDateHoldMs': number
+  /** v0.48.0 (t216u) F-TO-01: Settings › Toast duration (ms a toast with Undo stays): 2500 / 4000 (default) / 7000. This device only. */
+  'toast.durationMs': number
   /** v0.47.0 (t118u): Dev — top panel settle wait (ms) and move threshold (px). */
   'panel.settleMs': number
   'panel.thresholdPx': number
@@ -86,6 +88,7 @@ export const PREFS_DEFAULTS: AppPrefs = {
   'az.pushBelowPanel': false,
   'pending.graceMs': TIMINGS.pendingGraceMs,
   'gestures.backDateHoldMs': TIMINGS.backDateHoldMs,
+  'toast.durationMs': TOAST.actionMs,
   'panel.settleMs': TIMINGS.panelSettleMs,
   'panel.thresholdPx': TIMINGS.panelThresholdPx,
 }
@@ -130,6 +133,7 @@ export function loadPrefs(): AppPrefs {
     merged['gestures.swipeConfirmStyle'] = normalizeSwipeStyle(merged['gestures.swipeConfirmStyle'])
     merged['pending.graceMs'] = clampGraceMs(merged['pending.graceMs'])
     merged['gestures.backDateHoldMs'] = clampBackDateHoldMs(merged['gestures.backDateHoldMs'])
+    merged['toast.durationMs'] = clampToastMs(merged['toast.durationMs'])
     merged['panel.settleMs'] = clampSettleMs(merged['panel.settleMs'])
     merged['panel.thresholdPx'] = clampThresholdPx(merged['panel.thresholdPx'])
     if (parsed['haptics.level'] == null && parsed['haptics.enabled'] === false) merged['haptics.level'] = 'off'

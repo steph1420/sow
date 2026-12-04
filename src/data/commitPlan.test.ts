@@ -16,7 +16,7 @@ describe('auto-skip on tick (F-SK-02)', () => {
   it('skips every earlier unticked, not-skipped date of that child — ticked / skipped / later / other children untouched', () => {
     const s = store({ '5|2026-11-27': { set: true, submitted: false, markedAt: '2026-11-27T05:00:00.000Z' }, '5|2026-11-30': { set: false, submitted: false, skipped: true }, '6|2026-11-26': E })
     const p = planCommit(s.cellOf, [tick(5, '2026-12-02')], { autoSkip: true }, DATES, NOW)
-    expect(p.autoSkipped).toEqual(['2026-11-26', '2026-12-01'])
+    expect(p.autoSkipped.map((c) => c.date)).toEqual(['2026-11-26', '2026-12-01'])
     s.apply(p.after)
     expect(s.cellOf(5, '2026-11-26').skipped).toBe(true)
     expect(s.cellOf(5, '2026-12-01').skipped).toBe(true)
@@ -51,12 +51,27 @@ describe('auto-skip on tick (F-SK-02)', () => {
     const s = store({ '5|2026-11-26': { set: false, submitted: true } })
     expect(planCommit(s.cellOf, [tick(5, '2026-11-27')], { autoSkip: true }, DATES, NOW).autoSkipped).toEqual([])
   })
-  it('bulk routes (autoSkip off: swipe / tick all / copy) never auto-skip', () => {
+  it('autoSkip off (untick, Submitted-mode bulk) never auto-skips', () => {
     expect(planCommit(store().cellOf, [tick(5, '2026-12-02')], {}, DATES, NOW).autoSkipped).toEqual([])
+  })
+  // v0.48.0 (t216u): swipe / Tick all / Copy auto-skip too
+  it('bulk tick (Tick all): each child skips its own earlier dates, one commit, totals per cell', () => {
+    const s = store({ '6|2026-11-26': { set: true, submitted: false }, '7|2026-12-01': { set: false, submitted: false, skipped: true } })
+    const p = planCommit(s.cellOf, [5, 6, 7].map((r) => tick(r, '2026-12-02')), { autoSkip: true }, DATES, NOW)
+    expect(p.autoSkipped.filter((c) => c.roll === 5).map((c) => c.date)).toEqual(['2026-11-26', '2026-11-27', '2026-11-30', '2026-12-01'])
+    expect(p.autoSkipped.filter((c) => c.roll === 6).map((c) => c.date)).toEqual(['2026-11-27', '2026-11-30', '2026-12-01'])
+    expect(p.autoSkipped.filter((c) => c.roll === 7).map((c) => c.date)).toEqual(['2026-11-26', '2026-11-27', '2026-11-30'])
+    expect(p.autoSkipped).toHaveLength(10)
+    expect(p.before).toHaveLength(13); expect(p.after).toHaveLength(13)
+  })
+  it('swipe across two dates for one child: the earlier swiped date is ticked (not skipped), no date skipped twice', () => {
+    const p = planCommit(store().cellOf, [tick(5, '2026-12-01'), tick(5, '2026-12-02')], { autoSkip: true }, DATES, NOW)
+    expect(p.autoSkipped.map((c) => c.date)).toEqual(['2026-11-26', '2026-11-27', '2026-11-30'])
+    expect(p.after.filter((a) => a.date === '2026-12-01')).toEqual([expect.objectContaining({ set: true })])
   })
   it('back-date hold ticks on time and still auto-skips earlier dates', () => {
     const p = planCommit(store().cellOf, [tick(5, '2026-12-01')], { backDate: true, autoSkip: true }, DATES, NOW)
     expect(p.after[0]).toMatchObject({ set: true, backDated: true })
-    expect(p.autoSkipped).toEqual(['2026-11-26', '2026-11-27', '2026-11-30'])
+    expect(p.autoSkipped.map((c) => c.date)).toEqual(['2026-11-26', '2026-11-27', '2026-11-30'])
   })
 })
