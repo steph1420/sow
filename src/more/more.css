@@ -625,3 +625,8 @@ html[data-reduce-motion='1'] .sync-cta {
 /* v0.48.0-beta.1 (t213u) F-LT-02: Settings › Hold to mark on time — native select laid invisibly over the row. */
 .more-row.choice-row { position: relative; }
 .select-overlay { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; font: inherit; }
+
+/* v0.48.1 (t236u) F-CF-02: read-only Sheet row + Open sheet link */
+.sync-field.sheet-row { display: flex; flex-direction: column; gap: 4px; }
+.sheet-row-line { color: var(--text); }
+a.conn-open { color: var(--accent, var(--ok)); text-decoration: underline; }

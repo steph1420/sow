@@ -11,7 +11,7 @@ vi.mock('./bridge', async (orig) => {
     sessions: [{ sessionId: 'KGB_Eng_CW|2026-10-28', subjectKey: 'KGB_Eng_CW', classKey: 'KGB', date: '2026-10-28', topic: 'T', status: 'Open', updatedAt: '2026-10-01T00:00:00.000Z' }],
     ticks: [{ tickId: 'KGB_Eng_CW|2026-10-28|1', sessionId: 'KGB_Eng_CW|2026-10-28', subjectKey: 'KGB_Eng_CW', classKey: 'KGB', roll: 1, set: false, updatedAt: h.stamp, ...(h.sub === undefined ? {} : { sub: h.sub }) }],
   })
-  return { ...m, bridgeCall: vi.fn(async (_u: string, body: Record<string, unknown>) => { h.bodies.push(body); return body.action === 'push' ? { ok: true, version: h.version, applied: 0, ignored: 0, rejected: [], state: state() } : state() }) }
+  return { ...m, bridgeCall: vi.fn(async (_u: string, body: Record<string, unknown>) => { if (body.action !== 'ping') h.bodies.push(body); return body.action === 'push' ? { ok: true, version: h.version, applied: 0, ignored: 0, rejected: [], state: state() } : state() }) }
 })
 import { getMark, getSettings, putMark, putSettings } from '../data'
 import { resetDbForTests } from '../data/db'

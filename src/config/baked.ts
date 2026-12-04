@@ -4,6 +4,7 @@
  * sheet link come from the Stable Pages build env (repo secrets SOW_BRIDGE_TOKEN / SOW_SHEET_URL → deploy-pages.yml);
  * unset = nothing baked, the app behaves exactly as before. Settings › Sync entries override; clearing one falls back
  * here. Only the Stable channel uses them — the Beta site / Beta channel (TEST copy) never sees the LIVE token.
+ * v0.48.1 (t236u): the sheet link is ignored while a bridge is set (the bridge's own sheet wins, data/api.ts); it only matters with no bridge.
  * Steve accepted (t216u) that a baked token is readable in the public bundle.
  */
 const env: Record<string, unknown> = (typeof import.meta !== 'undefined' ? import.meta.env : undefined) ?? {}

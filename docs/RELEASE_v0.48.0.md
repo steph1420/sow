@@ -29,6 +29,8 @@ Fake names only in this file; no sheet IDs, no tokens, no /exec addresses.
 
 ## 3. Deploy the bridge 0.48.0 (Steve) — TEST copy first, then LIVE
 
+> **Which bridge? (added in v0.48.1)** The right script is the one **the app's own sheet** belongs to — NOT whatever sheet you happen to have open or an old link. On the phone: **Settings › Sync › Check connection › Open sheet** opens the sheet the app's built-in bridge is bound to. Open that sheet, then **Extensions › Apps Script**, and edit **the deployment whose web-app URL matches the app's built-in address** (Manage deployments › the Web app URL ends with the same last characters as the address shown, masked, in Settings › Sync › Apps Script sync URL). A deployment on another sheet, or a retired one, changes nothing for the phone. After deploying, Check connection must say **bridge 0.48.0**.
+
 File: `apps-script/Code.v0.48.0.js` in the repo. `apps-script/Code.js` stays 0.46.2 as the rollback copy.
 Pasting new code keeps the Script properties, so **the token does not change**. Always **edit the existing deployment**. A *new* deployment gets a new /exec address, and the app would not find it.
 
@@ -45,7 +47,7 @@ Pasting new code keeps the Script properties, so **the token does not change**. 
 
 ### 3b. LIVE
 1. Back up the LIVE sheet first (section 2).
-2. Repeat steps 1–4 above on the LIVE sheet's Apps Script. Edit the **existing** deployment.
+2. On the phone open **Settings › Sync › Check connection › Open sheet**. From that sheet repeat steps 1–4 above (Extensions › Apps Script). Edit the **existing** deployment whose URL matches the app's built-in address.
 3. Quick check on Stable (/sow/):
    - Settings › Sync › Connection check shows **0.48.0**.
    - Sync now succeeds.
@@ -58,7 +60,7 @@ The bridge adds missing K–N columns itself (only at the end of the Ticks tab, 
 
 1. GitHub › steph1420/sow › **Settings › Secrets and variables › Actions › New repository secret**:
    - `SOW_BRIDGE_TOKEN` = the LIVE token (Apps Script › Project Settings › Script properties › `SOW_TOKEN`).
-   - `SOW_SHEET_URL` = the LIVE sheet link (optional).
+   - `SOW_SHEET_URL` = the LIVE sheet link (optional). **Since v0.48.1 this is ignored while a bridge is set** — the sheet is whatever the bridge reports. Leave it unset.
 2. **Actions › Deploy GitHub Pages › Run workflow** (branch `master`). The bundle name changes.
 3. On a phone: Settings › Sync. Leave the token field empty to use the built-in one, or type one to override it.
 4. To remove it: delete the secret(s), then Run workflow again.

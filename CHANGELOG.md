@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.48.1 — 2026-12-05 (Asia/Calcutta) · Stable (/sow/) + Beta
+
+Steve t236u ("It shouldn't be so convoluted"). Notes + rollback: **`docs/RELEASE_v0.48.1.md`**. Rollback target: tag `stable-v0.48.0-live-backup` (`fff6e67`, bundle `index-DT3raJgg.js`); backup `/workspace/backups/sow-stable-v0.48.0-live-20261205-0000.tgz`. **Code.js change: NO**; bridge file unchanged.
+- **The bridge is the single source of truth for the sheet (F-CF-02):** after every bridge answer (Check connection, Test sheet, each successful Sync — a ping at most every 10 min) the app stores the bridge's own sheet id and derives the sheet link from it. Settings › Sync shows a read-only **Sheet** row with **Open sheet** instead of the editable Sheet URL box when a bridge is set (the box stays for the no-bridge path).
+- **Check connection:** `Sheet: <label> · bridge <version> · Open sheet`. TEST copy by sheet or bridge; on Stable the built-in live bridge's sheet is **LIVE**. Removed the stale `LIVE_SHEET_ID`.
+- **No gviz tab check with a bridge set:** no "found no readable teaching tabs" error (stale one cleared); Test sheet asks the bridge; Pull only hidden.
+- **Settings writes** store only user-set values (derived sheet link / built-in token never saved back).
+- **Baked `SOW_SHEET_URL`** is irrelevant while a bridge is set (documented).
+- Fits ARCHITECTURE: pure part `src/sync/bridgeSheetId.ts`, network part `bridgeSheet.ts`, one field `bridgeSheet` in settings, config `BRIDGE_SHEET` in `src/config`.
+- Tests: `src/sync/bridgeSheet.test.ts` (9), `src/sync/v046Connection.test.ts` (updated), `submittedSync.test.ts` (ignores pings).
+
 ## 0.48.0 — 2026-12-04 (Asia/Calcutta) · Stable (/sow/) + Beta
 
 Steve t216u ("implement to live"). Full notes, bridge deploy steps and rollback: **`docs/RELEASE_v0.48.0.md`**. Brings beta.1 + beta.2 to Stable, plus:

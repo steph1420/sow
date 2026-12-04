@@ -25,6 +25,7 @@ import { OfflineError, discoverTabs, fetchSheetCsv, type Discovery } from './gvi
 import { parseEngTabLite, sheetDateToIsoAcademic } from './parseEngLite'
 import { loadPrefs } from '../prefs/appPrefs'
 import { extractSheetId } from './sheetId'
+import { bridgeIsSet, learnBridgeSheet } from './bridgeSheet'
 import { mergeTickExtras as keepExtras } from './tickExtras'
 import { BridgeError, EXTRAS_BRIDGE_MIN, bridgeAtLeast, bridgeCall, buildPushPayload, gvizState, stateToApp, subMigrations, type BridgeState, type PushResult } from './bridge'
 import { listRosterMeta } from '../data'
@@ -70,6 +71,8 @@ export async function discoverAndStore(): Promise<{
   offline?: boolean
 }> {
   const settings = await getSettings()
+  // v0.48.1 (t236u) F-CF-02: with a bridge set, tabs and classes come from the bridge state — no gviz tab check, no gviz error.
+  if (bridgeIsSet(settings)) return { tabs: settings.discoveredTabs ?? [] }
   const id = extractSheetId(settings.sheetUrl)
   if (!id) return { tabs: [], error: 'No Sheet URL in settings · local IDB only.' }
   const prev = settings.discoveredTabs ?? []
@@ -89,6 +92,19 @@ export async function discoverAndStore(): Promise<{
 }
 
 export async function probeSheet(): Promise<SyncReport> {
+  const bs = await getSettings()
+  if (bridgeIsSet(bs)) {
+    // v0.48.1 (t236u): "Test sheet" asks the bridge (read-only pull), never the public gviz door
+    try {
+      const st = await bridgeCall<BridgeState>(bs.syncUrl.trim(), { token: bs.bridgeToken, action: 'pull' })
+      if (!isBridgeState(st)) throw new BridgeError('Bridge reply had no sheet data')
+      const names = stateToApp(st).tabs.map((t) => t.name)
+      await learnBridgeSheet(true)
+      return emptyReport('probe', names.length ? `Bridge reachable · ${names.join(' · ')}` : 'Bridge reachable · no teaching tabs on its sheet yet', names.length > 0)
+    } catch (e) {
+      return emptyReport('probe', e instanceof Error ? e.message : String(e))
+    }
+  }
   const r = await discoverAndStore()
   if (r.offline) return emptyReport('probe', r.error!)
   if (r.error && !r.discovery) {
@@ -278,6 +294,10 @@ export async function pullEng(): Promise<SyncReport> {
 
 /** Pull discovered tabs for the selected this-run subjects (fresh discovery every run). */
 export async function pullSubjects(subjects: SubjectId[]): Promise<SyncReport & { perTab?: TabPullStat[] }> {
+  { // v0.48.1 (t236u): with a bridge set, "Pull only" has no gviz path — Sync now does it
+    const bs = await getSettings()
+    if (bridgeIsSet(bs)) return emptyReport('pull', 'Use Sync now · the bridge syncs both ways')
+  }
   const r = await discoverAndStore()
   if (r.error && !r.discovery) return emptyReport('pull', r.error)
   const tabs = r.tabs.filter((t) => subjects.includes(t.subject))
@@ -462,6 +482,8 @@ export async function syncViaBridge(settings: Settings): Promise<SyncReport> {
       ...(oldStructBridge ? ['Update bridge script to v0.44 to sync moved/deleted dates — they stay on this device'] : []),
     ],
   })
+  // v0.48.1 (t236u) F-CF-02: every successful bridge sync keeps the bridge's own sheet current (a cheap ping, at most every few minutes)
+  await learnBridgeSheet()
   const parts = [
     res ? `Pushed ${res.applied}${res.ignored ? ` (${res.ignored} older than sheet)` : ''}` : 'Nothing to push',
     `pulled ${a.students} students · ${a.marks} marks`,

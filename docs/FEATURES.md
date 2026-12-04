@@ -2,7 +2,7 @@
 
 This sheet is the single reference for what the old Stable SoW app does. It lists every user-facing feature, its rules, the data it touches, and how the parts depend on each other. There are no mockups.
 
-**App:** SoW Stable **v0.48.0**, served at the GitHub Pages site for this repo. Steve’s daily app. About shows “v0.48.0 Stable”. What changed since v0.47.2 and how to roll back: `docs/RELEASE_v0.48.0.md`.
+**App:** SoW Stable **v0.48.1**, served at the GitHub Pages site for this repo. Steve’s daily app. About shows “v0.48.1 Stable”. What changed since v0.47.2 and how to roll back: `docs/RELEASE_v0.48.0.md`; the sheet-follows-the-bridge fix: `docs/RELEASE_v0.48.1.md`.
 
 A separate, older developer note (`docs/FEATURE_REFERENCE.md`) was written at v0.46.0-beta.1 and is out of date. This sheet is the features-only reference for v0.47.2.
 
@@ -163,7 +163,11 @@ House rules:
 
 ### F-CF-01 Baked LIVE connection defaults
 - **Status:** Stable v0.48.0 (Steve t216u).
-- **How it works:** the Stable build can carry the LIVE bridge token and sheet link (repo secrets `SOW_BRIDGE_TOKEN`, `SOW_SHEET_URL`, read by the Pages workflow); the bridge address was already built in. A value typed in Settings › Sync overrides; clearing the field falls back to the built-in value. The Beta site / Beta channel never uses them. Unset secrets = nothing built in (as before). A built-in token is readable in the public bundle (Steve accepted, t216u). Code: `src/config/baked.ts`, `src/data/api.ts`.
+- **How it works:** the Stable build can carry the LIVE bridge token and sheet link (repo secrets `SOW_BRIDGE_TOKEN`, `SOW_SHEET_URL`, read by the Pages workflow); the bridge address was already built in. A value typed in Settings › Sync overrides; clearing the field falls back to the built-in value. Since v0.48.1 a baked or typed sheet link is ignored while a bridge is set (F-CF-02). The Beta site / Beta channel never uses them. Unset secrets = nothing built in (as before). A built-in token is readable in the public bundle (Steve accepted, t216u). Code: `src/config/baked.ts`, `src/data/api.ts`.
+
+### F-CF-02 The bridge decides the sheet
+- **Status:** Stable v0.48.1 (Steve t236u).
+- **How it works:** every time the bridge answers (Check connection, Test sheet, each successful Sync) the app stores the sheet the bridge reports and derives the sheet link from it. With a bridge URL + token set, Settings › Sync shows a read-only Sheet row (TEST copy / LIVE, Open sheet) and never runs the public-link tab check; a typed or baked Sheet URL is ignored. With no bridge, the editable Sheet URL box and the old read path remain. Check connection: `Sheet: <label> · bridge <version> · Open sheet`; LIVE = the sheet the built-in live bridge reports (Stable). Code: `src/sync/bridgeSheet.ts`, `bridgeSheetId.ts`, `connectionCheck.ts`, `src/data/api.ts`.
 
 ### Tick extras: where they are kept (v0.48.0-beta.1)
 - `markedAt`, `backDated`, `skipped` (+ `extraAt`, when they last changed) are saved on this device with each mark.

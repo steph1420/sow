@@ -4,6 +4,7 @@ import type { ClassKey, Mark, RosterMeta, Session, Settings, Student } from './t
 import { markId as makeMarkId, studentId } from './types'
 import { effectiveSyncUrl } from '../sync/defaultBridge'
 import { withBaked } from '../config/baked'
+import { knownBridgeSheetId, sheetLink } from '../sync/bridgeSheetId'
 import { currentBetaUrl, currentChannel, currentOverride, syncUrlFor } from '../sync/channel'
 
 const now = () => new Date().toISOString()
@@ -20,7 +21,8 @@ async function markDirty(): Promise<void> {
   if (!cur.syncDirty) await db.put('settings', { ...cur, id: 'app', syncDirty: true })
 }
 
-export async function getSettings(): Promise<Settings> {
+/** What is stored, with defaults — no built-in / bridge-derived values (those are applied on read only, v0.48.1). */
+async function getStoredSettings(): Promise<Settings> {
   const db = await getDb()
   const s = await db.get('settings', 'app')
   const base: Settings = {
@@ -30,10 +32,17 @@ export async function getSettings(): Promise<Settings> {
     syncUrl: '',
     theme: 'night',
   }
-  const out = s ? { ...base, ...s, id: 'app' as const } : base
+  return s ? { ...base, ...s, id: 'app' as const } : base
+}
+
+export async function getSettings(): Promise<Settings> {
+  const out = await getStoredSettings()
   const ov = currentOverride() // v0.46.0 (t7u): Settings › Developer bridge URL override
   // v0.48.0 (t216u) F-CF-01: empty token / sheet link → baked LIVE defaults (Stable only)
-  return { ...withBaked(out, currentChannel()), syncUrl: currentChannel() === 'stable' ? syncUrlFor('stable', null, effectiveSyncUrl(out.syncUrl), ov) : syncUrlFor('beta', currentBetaUrl(), out.syncUrl, ov) }
+  const merged = { ...withBaked(out, currentChannel()), syncUrl: currentChannel() === 'stable' ? syncUrlFor('stable', null, effectiveSyncUrl(out.syncUrl), ov) : syncUrlFor('beta', currentBetaUrl(), out.syncUrl, ov) }
+  // v0.48.1 (t236u) F-CF-02: with a bridge set, the sheet link is the bridge's own sheet (a typed or baked Sheet URL is ignored)
+  const sid = merged.bridgeToken?.trim() ? knownBridgeSheetId(merged) : null
+  return sid ? { ...merged, sheetUrl: sheetLink(sid) } : merged
 }
 
 // v0.42.0: settings writes are read-modify-write; serialise them so concurrent patches (topic edit + picked pair) don't drop each other.
@@ -41,7 +50,7 @@ let settingsChain: Promise<unknown> = Promise.resolve()
 export function updateSettings(fn: (cur: Settings) => Partial<Omit<Settings, 'id'>>): Promise<Settings> {
   const run = settingsChain.then(async () => {
     const db = await getDb()
-    const cur = await getSettings()
+    const cur = await getStoredSettings() // v0.48.1: stored values only, so a derived sheet link / built-in token is never written back
     const next: Settings = { ...cur, ...fn(cur), id: 'app' }
     await db.put('settings', next)
     noteHadData(next) // v0.47.2: paired or synced → remember this device held real data

@@ -153,6 +153,8 @@ export interface Settings {
   structOps?: import('../sync/structOps').StructOp[]
   /** v0.46.0: version the bridge reported on the last sync (connection check, feature gates). */
   bridgeVersion?: string
+  /** v0.48.1 (t236u) F-CF-02: the sheet the bridge itself reported (ping), and the bridge address that reported it. The app's sheet link comes from this. */
+  bridgeSheet?: { id: string; url: string; at: string }
   /** v0.46.0: Developer bridge URL override (empty = built-in / channel default). */
   bridgeUrlOverride?: string
 }

@@ -8,6 +8,7 @@
 6. **Never force-push**, never rewrite pushed tags.
 7. **Push when dogfood-ready** without asking. **Tell Steve only when live:** Actions green AND live bundle hash changed. Then dogfood live (phone + desktop, Night + Day).
 8. **No invented data.** Classes only from real sheet tabs. No Math/Sci.
+> **CORRECTION v0.48.1 (t236u): the LIVE id below is STALE — it is NOT the workbook the built-in live bridge is bound to. The LIVE sheet is whatever the built-in bridge reports (Settings › Sync › Check connection › Open sheet). Never use this id to find the live sheet or bridge.**
 9. **Sheets:** LIVE = **"Notebook Status SOW"** `1vGXltIwxto-KGZr1ygSDk9EEM0m5rkLySXshZMdv4UQ`. NOT "Notebook Status", NOT "Notebook Satus 2". Read-only; back up first; never Migrate/Compact/destructive tests; revert any test write. TEST copy **"Notebook Status SOW - TEST copy"** `1iIGXOzdW9NTqLxWnBwI6UkpwOKyihQxvrG8L1v6njYI`: all sync/CRDT tests (needs its own bridge).
 10. **Secrets:** never print/commit `SOW_BRIDGE_TOKEN`; only the /exec URL is built in (`src/sync/defaultBridge.ts`).
 11. **Real pupil names stay on the box.** Check every image before sending.

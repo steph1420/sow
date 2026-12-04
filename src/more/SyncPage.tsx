@@ -5,6 +5,9 @@ import { getSettings, putSettings } from '../data'
 import { readSyncStatus } from '../data/persistWorkspace'
 import { useWorkspace } from '../demo/WorkspaceContext'
 import { discoverAndStore, probeSheet, pullSubjects, syncNow, type SyncReport } from '../sync'
+import { bridgeIsSet, knownBridgeSheetId, learnBridgeSheet, sheetLink } from '../sync/bridgeSheet'
+import { sheetLabel } from '../sync/connectionCheck'
+import { currentChannel } from '../sync/channel'
 import { MoreChrome } from './MoreChrome'
 import { DataSourceCard } from './DataSourceCard'
 import { ConnectionCheckCard } from './ConnectionCheckCard'
@@ -44,6 +47,7 @@ export function SyncPage({ onBack, onOpenSubjects }: Props) {
   const [sheetUrl, setSheetUrl] = useState('')
   const [syncUrl, setSyncUrl] = useState('')
   const [urlFocus, setUrlFocus] = useState(false)
+  const [bridgeSheetId, setBridgeSheetId] = useState<string | null>(null)
   const [token, setToken] = useState('')
   const [status, setStatus] = useState<Awaited<ReturnType<typeof readSyncStatus>> | null>(null)
   const [busy, setBusy] = useState(false)
@@ -86,6 +90,7 @@ export function SyncPage({ onBack, onOpenSubjects }: Props) {
     setSheetUrl(s.sheetUrl)
     setSyncUrl(s.syncUrl)
     setToken(s.bridgeToken ?? '')
+    setBridgeSheetId(s.bridgeToken?.trim() ? knownBridgeSheetId(s) : null)
     setStatus(await readSyncStatus())
   }, [])
 
@@ -98,7 +103,10 @@ export function SyncPage({ onBack, onOpenSubjects }: Props) {
     let cancelled = false
     ;(async () => {
       const s = await getSettings()
-      if (!s.sheetUrl || !online) return
+      if (!online) return
+      // v0.48.1 (t236u) F-CF-02: bridge set → ask the bridge which sheet it is on; no gviz tab check, tabs come from the bridge
+      if (bridgeIsSet(s)) { await learnBridgeSheet(); if (!cancelled) await refresh(); return }
+      if (!s.sheetUrl) return
       setDiscovering(true)
       try {
         const r = await discoverAndStore()
@@ -110,10 +118,16 @@ export function SyncPage({ onBack, onOpenSubjects }: Props) {
     return () => {
       cancelled = true
     }
-  }, [applyTabs, online])
+  }, [applyTabs, online, refresh])
+  useEffect(() => {
+    const on = () => { void refresh() }
+    window.addEventListener('sow:bridge-sheet', on)
+    return () => window.removeEventListener('sow:bridge-sheet', on)
+  }, [refresh])
 
   const saveUrls = async () => {
-    await putSettings({ sheetUrl: sheetUrl.trim(), syncUrl: syncUrl.trim(), bridgeToken: token.trim() })
+    // with a bridge set the sheet is the bridge's (never written from the box); the box only exists without a bridge
+    await putSettings({ ...(syncUrl.trim() && token.trim() ? {} : { sheetUrl: sheetUrl.trim() }), syncUrl: syncUrl.trim(), bridgeToken: token.trim() })
     await refresh()
   }
 
@@ -142,6 +156,7 @@ export function SyncPage({ onBack, onOpenSubjects }: Props) {
     })
   }
 
+  const viaBridge = !!syncUrl.trim() && !!token.trim()
   const last = status?.lastSyncAt
     ? new Date(status.lastSyncAt).toLocaleString(undefined, {
         dateStyle: 'medium',
@@ -231,6 +246,17 @@ export function SyncPage({ onBack, onOpenSubjects }: Props) {
 
       <div className="more-sec">Connections</div>
       <div className="more-card" style={{ padding: 0 }}>
+        {viaBridge ? (
+          // v0.48.1 (t236u) F-CF-02: the bridge decides the sheet — read-only row + link to it
+          <div className="sync-field sheet-row" data-testid="bridge-sheet">
+            Sheet
+            <span className="sheet-row-line">
+              <b>{bridgeSheetId ? sheetLabel(bridgeSheetId, { syncUrl, channel: currentChannel() }) : 'Checking…'}</b>
+              {bridgeSheetId ? <> · <a className="conn-open" href={sheetLink(bridgeSheetId)} target="_blank" rel="noopener noreferrer">Open sheet</a></> : null}
+            </span>
+            <span className="more-row-sub" style={{ textTransform: 'none', letterSpacing: 0 }}>The sheet this bridge is on · tabs and classes come from it</span>
+          </div>
+        ) : (
         <label className="sync-field">
           Google Sheet URL
           <input
@@ -242,6 +268,7 @@ export function SyncPage({ onBack, onOpenSubjects }: Props) {
             name="sow-sheet-url"
           />
         </label>
+        )}
         <label className="sync-field">
           Apps Script sync URL (push)
           <input
@@ -360,6 +387,7 @@ export function SyncPage({ onBack, onOpenSubjects }: Props) {
         >
           Test sheet
         </button>
+        {viaBridge ? null : (
         <button
           type="button"
           className="ghost"
@@ -368,6 +396,7 @@ export function SyncPage({ onBack, onOpenSubjects }: Props) {
         >
           Pull only
         </button>
+        )}
       </div>
 
       {report ? (

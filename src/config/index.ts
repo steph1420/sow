@@ -66,3 +66,6 @@ export const clampToastMs = (v: unknown): number =>
 /** Display time for one toast under the chosen setting. */
 export const toastMsFor = (settingMs: number, hasAction: boolean): number =>
   hasAction ? settingMs : Math.round((settingMs * TOAST.plainMs) / TOAST.actionMs)
+
+/** v0.48.1 (t236u) F-CF-02: the bridge's own sheet is the one the app uses. A sync re-asks the bridge (a cheap ping) at most this often. */
+export const BRIDGE_SHEET = { recheckMs: 10 * 60 * 1000 } as const
