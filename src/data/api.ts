@@ -22,7 +22,8 @@ async function markDirty(): Promise<void> {
 }
 
 /** What is stored, with defaults — no built-in / bridge-derived values (those are applied on read only, v0.48.1). */
-async function getStoredSettings(): Promise<Settings> {
+/** Stored settings only (no baked token / derived sheet link). v0.48.2: used to detect an override vs the built-in connection. */
+export async function getStoredSettings(): Promise<Settings> {
   const db = await getDb()
   const s = await db.get('settings', 'app')
   const base: Settings = {

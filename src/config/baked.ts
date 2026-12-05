@@ -2,7 +2,7 @@
  * v0.48.0 (t216u) F-CF-01: LIVE connection defaults baked in at build time (Steve t216u: "bake-in the token and the
  * urls with the option to override"). The bridge /exec address is baked in src/sync/defaultBridge.ts. The token and
  * sheet link come from the Stable Pages build env (repo secrets SOW_BRIDGE_TOKEN / SOW_SHEET_URL → deploy-pages.yml);
- * unset = nothing baked, the app behaves exactly as before. Settings › Sync entries override; clearing one falls back
+ * v0.48.2 (t237u): the Stable secret is set, so a fresh Stable browser already has the token. Settings › Sync entries override; clearing one falls back
  * here. Only the Stable channel uses them — the Beta site / Beta channel (TEST copy) never sees the LIVE token.
  * v0.48.1 (t236u): the sheet link is ignored while a bridge is set (the bridge's own sheet wins, data/api.ts); it only matters with no bridge.
  * Steve accepted (t216u) that a baked token is readable in the public bundle.

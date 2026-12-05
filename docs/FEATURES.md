@@ -2,7 +2,7 @@
 
 This sheet is the single reference for what the old Stable SoW app does. It lists every user-facing feature, its rules, the data it touches, and how the parts depend on each other. There are no mockups.
 
-**App:** SoW Stable **v0.48.1**, served at the GitHub Pages site for this repo. Steve’s daily app. About shows “v0.48.1 Stable”. What changed since v0.47.2 and how to roll back: `docs/RELEASE_v0.48.0.md`; the sheet-follows-the-bridge fix: `docs/RELEASE_v0.48.1.md`.
+**App:** SoW Stable **v0.48.2**, served at the GitHub Pages site for this repo. Steve’s daily app. About shows “v0.48.2 Stable”. What changed since v0.47.2 and how to roll back: `docs/RELEASE_v0.48.0.md`; the sheet-follows-the-bridge fix: `docs/RELEASE_v0.48.1.md`; baked LIVE token: `docs/RELEASE_v0.48.2.md`.
 
 A separate, older developer note (`docs/FEATURE_REFERENCE.md`) was written at v0.46.0-beta.1 and is out of date. This sheet is the features-only reference for v0.47.2.
 
@@ -162,8 +162,8 @@ House rules:
 - **Settings:** Settings › Classroom › Toast duration: Short · Medium (default) · Long — a toast with Undo stays 2.5 s / 4 s / 7 s; a plain toast the same share (≈1.1 s / 1.8 s / 3.2 s). Medium = the old fixed timings. Every toast in the app follows it. This device only (not synced), like Hold to mark on time. Code: `TOAST`, `TOAST_DURATION_OPTIONS` in `src/config`, `src/share/ShareContext.tsx`, `src/more/ChoiceRow.tsx`.
 
 ### F-CF-01 Baked LIVE connection defaults
-- **Status:** Stable v0.48.0 (Steve t216u).
-- **How it works:** the Stable build can carry the LIVE bridge token and sheet link (repo secrets `SOW_BRIDGE_TOKEN`, `SOW_SHEET_URL`, read by the Pages workflow); the bridge address was already built in. A value typed in Settings › Sync overrides; clearing the field falls back to the built-in value. Since v0.48.1 a baked or typed sheet link is ignored while a bridge is set (F-CF-02). The Beta site / Beta channel never uses them. Unset secrets = nothing built in (as before). A built-in token is readable in the public bundle (Steve accepted, t216u). Code: `src/config/baked.ts`, `src/data/api.ts`.
+- **Status:** Stable v0.48.2 (mechanism since v0.48.0, t216u; token actually baked t237u).
+- **How it works:** the Stable build carries the LIVE bridge token and (optionally) a sheet link (repo secrets `SOW_BRIDGE_TOKEN`, `SOW_SHEET_URL`, read by the Pages workflow); the bridge address was already built in. A fresh browser already has the URL and token. A value typed in Settings › Sync overrides; clearing the field, or **Use built-in**, falls back. Since v0.48.1 a baked or typed sheet link is ignored while a bridge is set (F-CF-02). The Beta site / Beta channel never uses them. A built-in token is readable in the public bundle (Steve accepted, t216u / t237u). Code: `src/config/baked.ts`, `src/data/api.ts`, Settings › Sync in `src/more/SyncPage.tsx`.
 
 ### F-CF-02 The bridge decides the sheet
 - **Status:** Stable v0.48.1 (Steve t236u).

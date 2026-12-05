@@ -630,3 +630,7 @@ html[data-reduce-motion='1'] .sync-cta {
 .sync-field.sheet-row { display: flex; flex-direction: column; gap: 4px; }
 .sheet-row-line { color: var(--text); }
 a.conn-open { color: var(--accent, var(--ok)); text-decoration: underline; }
+
+/* v0.48.2 (t237u): go back to the baked LIVE connection */
+.sync-field.baked-note { display: flex; flex-direction: column; gap: 8px; padding-bottom: 12px; }
+button.baked-reset { align-self: flex-start; }

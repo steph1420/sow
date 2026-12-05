@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.48.2 — 2026-12-05 (Asia/Calcutta) · Stable (/sow/) + Beta
+
+Steve t237u ("PLEASE bake it in"). Notes + one-revert rollback: **`docs/RELEASE_v0.48.2.md`**. Rollback target: tag `stable-v0.48.1-live-backup` (`490e196`, bundle `index-HS0_VIwY.js`); backup `/workspace/backups/sow-stable-v0.48.1-live-20261205-1002.tgz`. **Code.js change: NO.**
+- **Baked LIVE token (F-CF-01):** the Stable Pages build now carries the LIVE bridge token (repo secret `SOW_BRIDGE_TOKEN`). A fresh browser already has the built-in URL and token; Check connection works with no typing. Settings › Sync still lets you override; **Use built-in** (or clearing the boxes) goes back. The sheet still comes from the bridge; `SOW_SHEET_URL` is only a no-bridge fallback.
+- Beta is the same app version, built without the LIVE token (TEST copy only).
+- The public Stable bundle exposes the token (Steve accepted). The live bridge stays 0.46.2 until Steve deploys the 0.48.0 script.
+- Tests: `src/data/bakedSettings.test.ts` (fresh device, override, clear-to-fallback).
+
 ## 0.48.1 — 2026-12-05 (Asia/Calcutta) · Stable (/sow/) + Beta
 
 Steve t236u ("It shouldn't be so convoluted"). Notes + rollback: **`docs/RELEASE_v0.48.1.md`**. Rollback target: tag `stable-v0.48.0-live-backup` (`fff6e67`, bundle `index-DT3raJgg.js`); backup `/workspace/backups/sow-stable-v0.48.0-live-20261205-0000.tgz`. **Code.js change: NO**; bridge file unchanged.

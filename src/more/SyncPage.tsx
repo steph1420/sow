@@ -1,13 +1,14 @@
 import { canSyncNow, typedPush } from '../sync/syncGate'
 import { useCallback, useEffect, useState } from 'react'
 import type { DiscoveredTab, SubjectId } from '../data/types'
-import { getSettings, putSettings } from '../data'
+import { getSettings, getStoredSettings, putSettings } from '../data'
 import { readSyncStatus } from '../data/persistWorkspace'
 import { useWorkspace } from '../demo/WorkspaceContext'
 import { discoverAndStore, probeSheet, pullSubjects, syncNow, type SyncReport } from '../sync'
 import { bridgeIsSet, knownBridgeSheetId, learnBridgeSheet, sheetLink } from '../sync/bridgeSheet'
 import { sheetLabel } from '../sync/connectionCheck'
 import { currentChannel } from '../sync/channel'
+import { BAKED } from '../config/baked'
 import { MoreChrome } from './MoreChrome'
 import { DataSourceCard } from './DataSourceCard'
 import { ConnectionCheckCard } from './ConnectionCheckCard'
@@ -48,6 +49,7 @@ export function SyncPage({ onBack, onOpenSubjects }: Props) {
   const [syncUrl, setSyncUrl] = useState('')
   const [urlFocus, setUrlFocus] = useState(false)
   const [bridgeSheetId, setBridgeSheetId] = useState<string | null>(null)
+  const [overridden, setOverridden] = useState(false)
   const [token, setToken] = useState('')
   const [status, setStatus] = useState<Awaited<ReturnType<typeof readSyncStatus>> | null>(null)
   const [busy, setBusy] = useState(false)
@@ -91,6 +93,8 @@ export function SyncPage({ onBack, onOpenSubjects }: Props) {
     setSyncUrl(s.syncUrl)
     setToken(s.bridgeToken ?? '')
     setBridgeSheetId(s.bridgeToken?.trim() ? knownBridgeSheetId(s) : null)
+    const stored = await getStoredSettings()
+    setOverridden(!!(stored.syncUrl.trim() || stored.bridgeToken?.trim()))
     setStatus(await readSyncStatus())
   }, [])
 
@@ -157,6 +161,11 @@ export function SyncPage({ onBack, onOpenSubjects }: Props) {
   }
 
   const viaBridge = !!syncUrl.trim() && !!token.trim()
+  const bakedOn = currentChannel() === 'stable' && !!BAKED.token
+  const useBuiltIn = async () => {
+    await putSettings({ syncUrl: '', bridgeToken: '' })
+    await refresh()
+  }
   const last = status?.lastSyncAt
     ? new Date(status.lastSyncAt).toLocaleString(undefined, {
         dateStyle: 'medium',
@@ -278,7 +287,7 @@ export function SyncPage({ onBack, onOpenSubjects }: Props) {
             onBlur={() => setUrlFocus(false)}
             onChange={(e) => setSyncUrl(e.target.value)}
             data-testid="sync-url"
-            placeholder="Not connected — optional"
+            placeholder={bakedOn ? 'Built-in · type to override' : 'Not connected — optional'}
             autoComplete="off"
             name="sow-sync-url"
           />
@@ -290,13 +299,21 @@ export function SyncPage({ onBack, onOpenSubjects }: Props) {
             value={token}
             onChange={(e) => setToken(e.target.value)}
             onBlur={() => { if (token.trim()) void saveUrls() }} // v0.47.2: a pasted token is saved (Sync now no longer stays greyed)
-            placeholder="From the sheet: SoW › Show app token"
+            placeholder={bakedOn ? 'Built-in · type to override' : 'From the sheet: SoW › Show app token'}
             autoComplete="off"
             name="sow-bridge-token"
             type="password"
           />
           <span className="more-row-sub" style={{ textTransform: 'none', letterSpacing: 0 }}>Hidden · saved on this device only</span>
         </label>
+        {bakedOn ? (
+          <div className="sync-field baked-note" data-testid="baked-note">
+            <span className="more-row-sub" style={{ textTransform: 'none', letterSpacing: 0 }}>
+              {overridden ? 'This device has its own connection · it overrides the built-in one.' : 'Built-in connection · ready on a new browser. Type your own values to override.'}
+            </span>
+            {overridden ? <button type="button" className="ghost baked-reset" onClick={() => void useBuiltIn()}>Use built-in</button> : null}
+          </div>
+        ) : null}
         <div className="pill-row">
           {chips.length === 0 ? (
             <span className="more-hint" style={{ margin: 0 }}>
