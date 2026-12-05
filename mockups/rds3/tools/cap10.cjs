@@ -1,0 +1,2 @@
+const { start } = require('./lib.cjs')
+;(async () => { for (const theme of ['night','day']) { const { p, go, tap, close, wait } = await start({ dist: '/workspace/rds3/dist-v0482', port: 4370, theme }); await go('#checklist/KGA_Eng_CW'); await tap('.sw-rows .sw-row[data-roll="3"] .sw-name'); await wait(600); await p.screenshot({ path: `/workspace/rds3/current/08-child-history-${theme}.png` }); if (theme==='night') { await tap('.ch-skip'); await wait(400); await p.screenshot({ path: `/workspace/rds3/current/09-child-skip-toast-${theme}.png` }) } await close() } })()
